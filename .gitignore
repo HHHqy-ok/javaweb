@@ -1,0 +1,36 @@
+# ---- 后端 ----
+backend/target/
+backend/data/
+backend/*.log
+backend/logs/
+backend/.mvn/
+backend/mvnw
+backend/mvnw.cmd
+
+# ---- 前端 ----
+frontend/node_modules/
+frontend/dist/
+frontend/dist-offline/
+frontend/dist-single/
+frontend/.vite/
+frontend/vite.config.js.timestamp-*.mjs
+
+# ---- IDE / 系统 ----
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.tmp
+
+# ---- 本地环境 ----
+.env
+.env.local
+*.local

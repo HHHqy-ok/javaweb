@@ -1,0 +1,24 @@
+{
+  "name": "mocklens-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "面鉴 MockLens 前端（Vue 3 + Vite + Pinia）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:offline": "vite build --mode offline",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview --port 4173 --strictPort"
+  },
+  "dependencies": {
+    "axios": "^1.7.2",
+    "pinia": "^2.1.7",
+    "vue": "^3.4.27",
+    "vue-router": "^4.3.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.4",
+    "vite": "^5.2.11"
+  }
+}
