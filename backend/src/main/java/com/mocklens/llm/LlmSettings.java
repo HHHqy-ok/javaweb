@@ -26,15 +26,24 @@ public class LlmSettings {
     private String apiKey = "";
 
     /** 方舟支持「接入点 ID」（ep-xxxxxxxx）或模型名，两种都能直接填。 */
-    private String model = "doubao-seed-1-6-250615";
+    private String model = "doubao-seed-2-1-lite-260915";
 
     /** 面试官要有变化，温度给高一点，但不能高到跑偏。 */
     private double temperature = 0.85;
 
     private int maxTokens = 400;
 
+    /**
+     * 思考模式开关：off（默认，关闭）/ auto（不传该字段）/ on（强制开启）。
+     * <p>
+     * 实测豆包 seed 系默认会先做一轮推理，单次追问要 35 秒、烧 2400+ reasoning tokens，
+     * 而生成一句面试官问话根本不需要推理。关掉之后 1.6 秒出结果、语气也更自然。
+     * 换 DeepSeek / 通义等不认这个字段的服务时改成 auto，避免报 400。
+     */
+    private String thinking = "off";
+
     /** 超时就退回规则话术，宁可少一句灵气，不能让用户干等。 */
-    private int timeoutMs = 15000;
+    private int timeoutMs = 20000;
 
     /** 只有开关打开且填了 key 才算可用，缺一样就走本地兜底。 */
     public boolean available() {
@@ -61,6 +70,9 @@ public class LlmSettings {
 
     public int getMaxTokens() { return maxTokens; }
     public void setMaxTokens(int maxTokens) { this.maxTokens = maxTokens; }
+
+    public String getThinking() { return thinking; }
+    public void setThinking(String thinking) { this.thinking = thinking; }
 
     public int getTimeoutMs() { return timeoutMs; }
     public void setTimeoutMs(int timeoutMs) { this.timeoutMs = timeoutMs; }

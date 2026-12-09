@@ -53,6 +53,13 @@ public class OpenAiCompatClient implements LlmClient {
         body.put("max_tokens", settings.getMaxTokens());
         body.put("stream", false);
 
+        // 方舟的 seed 系默认「先思考再回答」，一句面试官问话能想 35 秒、烧 2400 个推理 token。
+        // 关掉之后 1.6 秒出结果，语气反而更口语。不认这个字段的服务设成 auto 即可。
+        String thinking = settings.getThinking() == null ? "off" : settings.getThinking().trim().toLowerCase();
+        if (!thinking.equals("auto")) {
+            body.put("thinking", Map.of("type", thinking.equals("on") ? "enabled" : "disabled"));
+        }
+
         HttpRequest req = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofMillis(settings.getTimeoutMs()))
                 .header("Content-Type", "application/json")

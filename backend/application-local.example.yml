@@ -16,7 +16,11 @@ mocklens:
     base-url: https://ark.cn-beijing.volces.com/api/v3
     api-key: 在这里粘贴你的 API Key
     # 填「接入点 ID」(ep-xxxxxxxx) 或模型名都行，以控制台开通的为准
-    model: doubao-seed-1-6-250615
+    # 注意：模型名要带日期后缀，可用 GET /api/v3/models 查你的账号能调哪些
+    model: doubao-seed-2-1-lite-260915
+    # 思考模式：off 关闭（豆包必须关，否则一句追问要想 35 秒）/ auto 不传 / on 强制
+    # 换 DeepSeek 等不认这个字段的服务时改成 auto
+    thinking: off
 
 # 换 DeepSeek 的例子：
 # mocklens:
@@ -24,3 +28,4 @@ mocklens:
 #     base-url: https://api.deepseek.com/v1
 #     api-key: sk-xxxxxxxx
 #     model: deepseek-chat
+#     thinking: auto      # 不认 thinking 字段的服务要设 auto，否则可能 400

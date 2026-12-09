@@ -44,10 +44,13 @@ mocklens:
     enabled: ${MOCKLENS_LLM_ENABLED:true}
     base-url: ${ARK_BASE_URL:https://ark.cn-beijing.volces.com/api/v3}
     api-key: ${ARK_API_KEY:}
-    model: ${ARK_MODEL:doubao-seed-1-6-250615}
+    model: ${ARK_MODEL:doubao-seed-2-1-lite-260915}
     temperature: 0.85
     max-tokens: 400
-    timeout-ms: 15000
+    # 思考模式：off 关闭（豆包必开，否则单轮 35 秒）/ auto 不传 / on 强制
+    # 换 DeepSeek 等不认该字段的服务时设 auto
+    thinking: ${ARK_THINKING:off}
+    timeout-ms: 20000
 
 management:
   endpoints:

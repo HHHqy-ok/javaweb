@@ -56,12 +56,12 @@ class LlmInterviewerTest {
     @DisplayName("标准 JSON：反应与追问都能取出来")
     void parsesPlainJson() {
         LlmInterviewer it = new LlmInterviewer(
-                new Fake("{\"reaction\":\"你说 QPS 800，那瓶颈是在 Redis 还是数据库？\",\"followup\":\"你怎么定位到瓶颈的？\"}"),
+                new Fake("{\"reaction\":\"你说 QPS 800，这个数是加了缓存之后测的。\",\"followup\":\"你怎么定位到瓶颈的？\"}"),
                 mapper);
 
         Optional<LlmInterviewer.Talk> t = it.talk(ctx("deep", null));
         assertTrue(t.isPresent());
-        assertEquals("你说 QPS 800，那瓶颈是在 Redis 还是数据库？", t.get().reaction());
+        assertEquals("你说 QPS 800，这个数是加了缓存之后测的。", t.get().reaction());
         assertEquals("你怎么定位到瓶颈的？", t.get().followup());
     }
 
@@ -134,5 +134,37 @@ class LlmInterviewerTest {
         LlmInterviewer.Talk t = new LlmInterviewer(new Fake(json), mapper).talk(ctx(null, null)).orElseThrow();
         assertTrue(t.reaction().length() <= 60, "实际长度 " + t.reaction().length());
         assertTrue(t.reaction().endsWith("。"));
+    }
+
+    @Test
+    @DisplayName("模型在「回应」里自己追问：只留陈述部分，一轮不出现两个问号")
+    void stripsQuestionFromReaction() {
+        LlmInterviewer it = new LlmInterviewer(
+                new Fake("{\"reaction\":\"你压测只看了 QPS，瓶颈到底在哪你还没说？\",\"followup\":\"你怎么定位瓶颈的？\"}"),
+                mapper);
+
+        LlmInterviewer.Talk t = it.talk(ctx("deep", null)).orElseThrow();
+        assertEquals("你压测只看了 QPS。", t.reaction());
+        assertFalse(t.reaction().contains("？"));
+    }
+
+    @Test
+    @DisplayName("「回应」整句都是问句时不采用，交给规则话术，避免只剩一句提问")
+    void rejectsReactionThatIsAllQuestion() {
+        LlmInterviewer it = new LlmInterviewer(
+                new Fake("{\"reaction\":\"那你有观察线程数吗？\",\"followup\":\"线程池多大？\"}"),
+                mapper);
+        assertTrue(it.talk(ctx("deep", null)).isEmpty());
+    }
+
+    @Test
+    @DisplayName("追问里出现两个问号时只保留第一个")
+    void keepsOnlyFirstQuestion() {
+        LlmInterviewer it = new LlmInterviewer(
+                new Fake("{\"reaction\":\"连接池这块你只说了调大。\",\"followup\":\"那个 50 是怎么定的？压力下来了吗？\"}"),
+                mapper);
+
+        LlmInterviewer.Talk t = it.talk(ctx("deep", null)).orElseThrow();
+        assertEquals("那个 50 是怎么定的？", t.followup());
     }
 }
