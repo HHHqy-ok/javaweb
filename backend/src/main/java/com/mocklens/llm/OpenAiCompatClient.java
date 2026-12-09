@@ -55,9 +55,10 @@ public class OpenAiCompatClient implements LlmClient {
 
         // 方舟的 seed 系默认「先思考再回答」，一句面试官问话能想 35 秒、烧 2400 个推理 token。
         // 关掉之后 1.6 秒出结果，语气反而更口语。不认这个字段的服务设成 auto 即可。
+        // 注意 YAML 会把不加引号的 off/on 解析成布尔，绑到这里就成了 "false"/"true"，两种写法都要认。
         String thinking = settings.getThinking() == null ? "off" : settings.getThinking().trim().toLowerCase();
         if (!thinking.equals("auto")) {
-            body.put("thinking", Map.of("type", thinking.equals("on") ? "enabled" : "disabled"));
+            body.put("thinking", Map.of("type", thinkingOn(thinking) ? "enabled" : "disabled"));
         }
 
         HttpRequest req = HttpRequest.newBuilder(URI.create(url))
@@ -78,6 +79,13 @@ public class OpenAiCompatClient implements LlmClient {
             throw new IllegalStateException("模型返回内容为空：" + brief(res.body()));
         }
         return content.asText();
+    }
+
+    /** off / false / no / disabled 都算关；on / true / yes / enabled 都算开。 */
+    static boolean thinkingOn(String v) {
+        if (v == null) return false;
+        String t = v.trim().toLowerCase();
+        return t.equals("on") || t.equals("true") || t.equals("yes") || t.equals("enabled");
     }
 
     /** 报错信息里带一点原文，够定位问题又不至于把日志刷爆。 */

@@ -1,5 +1,8 @@
 package com.mocklens.llm;
 
+import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +18,27 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "mocklens.llm")
 public class LlmSettings {
+
+    private static final Logger log = LoggerFactory.getLogger(LlmSettings.class);
+
+    /** 启动时把生效的配置打出来（不打 Key），省得靠猜「到底开没开、思考关没关」。 */
+    @PostConstruct
+    void report() {
+        if (!available()) {
+            log.info("面试官话术：未配置 Key，全部走本地规则话术");
+            return;
+        }
+        log.info("面试官话术：已启用 | 模型 {} | 思考 {} | 超时 {}ms",
+                model, thinkingText(), timeoutMs);
+    }
+
+    /** YAML 会把不加引号的 off 解析成布尔，日志里直接还原成人话。 */
+    private String thinkingText() {
+        if (thinking == null) return "关";
+        String t = thinking.trim().toLowerCase();
+        if (t.equals("auto")) return "跟随服务端";
+        return OpenAiCompatClient.thinkingOn(t) ? "开" : "关";
+    }
 
     /** 总开关；关掉就完全走本地规则话术。 */
     private boolean enabled = true;
