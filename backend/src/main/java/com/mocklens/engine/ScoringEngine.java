@@ -174,7 +174,13 @@ public class ScoringEngine {
      */
     public String decide(Analysis a, int round, String lastType) {
         if (round >= 2) return null;
-        if (round == 0 && a.cov() < 0.12 && a.len() < 30) return null;
+
+        // 几乎没答上来（「不知道」「没做过」，十来个字）：第一轮必须给一次台阶，不能直接换题。
+        // 原实现这里直接 return null，于是每道题面试官都只会说一句「行，这题就到这儿」——
+        // 用户连续几题都只答几个字时，看到的就是"每题都说同一句话"。
+        if (a.cov() < 0.12 && a.len() < 30) {
+            return round == 0 ? "hint" : null;
+        }
 
         if (round == 1) {
             if ("deep".equals(lastType)) return "edge";

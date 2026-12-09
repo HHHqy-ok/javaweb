@@ -109,8 +109,22 @@ class ScoringEngineTest {
         assertNull(engine.decide(good, 2, "deep"));
     }
 
-    /** 同一道题的第二轮追问不能与第一轮同档，否则用户会听到同一句话被问两遍。 */
+    /**
+     * 只答「不知道」时，第一轮必须给一次引导，不能直接换题。
+     * 原来的实现一上来就判本题结束，于是连着几题面试官都只说「行，这题就到这儿」，
+     * 用户看到的就是"每题回答都一样"。
+     */
     @Test
+    void 说不知道时先引导一次再收尾() {
+        Kb.Question q = kb.question("be-02").orElseThrow();
+        Kb.Position pos = kb.position("be").orElseThrow();
+        Analysis none = engine.analyze("不知道", q, pos, null);
+
+        assertEquals("hint", engine.decide(none, 0, null), "第一轮不能跳过，要给个台阶再问一次");
+        assertNull(engine.decide(none, 1, "hint"), "引导过一次还是不会，才收尾换题");
+    }
+
+    /** 同一道题的第二轮追问不能与第一轮同档，否则用户会听到同一句话被问两遍。 */    @Test
     void 两轮追问不应重复() {
         Kb.Question q = kb.question("be-02").orElseThrow();
         Kb.Position pos = kb.position("be").orElseThrow();

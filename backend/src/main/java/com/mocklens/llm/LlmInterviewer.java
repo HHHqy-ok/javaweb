@@ -126,9 +126,8 @@ public class LlmInterviewer {
 
                 【题目】%s
                 【他刚才说】%s
-
                 %s
-
+                %s
                 【他这段话里大致讲到的】%s
                 【明显绕开没说的】%s
 
@@ -142,10 +141,24 @@ public class LlmInterviewer {
                 clip(nz(c.question()), 300),
                 clip(nz(c.answer()), 900),
                 history(c.history()),
+                thinNotice(c.answer()),
                 join(c.hits()),
                 join(c.missing()),
                 typeText(c.type())
         );
+    }
+
+    /**
+     * 他说"不知道"的时候，最忌讳面试官顺着台阶就下——一句"行，这题先到这儿"就换题，
+     * 连续几题都这样，整场就变成同义反复。这里明确要求给台阶、换个更具体的角度再拉一次。
+     */
+    private static String thinNotice(String answer) {
+        if (answer == null) return "";
+        String bare = answer.replaceAll("\\s+", "");
+        if (bare.length() >= 12) return "";
+        return "\n⚠ 他这句几乎没内容（就说了「" + clip(bare, 20) + "」这种）。"
+                + "别顺着台阶下、别直接收题：先给个台阶（「没做过也正常」「这个不常用」），"
+                + "再换一个更具体、更好开口的角度问他一次。\n";
     }
 
     /** 前面几轮聊过什么：不给这段，模型每轮都在对同一条回答做孤立点评，必然复读。 */
@@ -168,6 +181,7 @@ public class LlmInterviewer {
     private static String typeText(String type) {
         if (type == null) {
             return "这题到此为止，这一轮不要再提问。你只需要说一句收尾的话，比如「行，这题先到这儿」。"
+                    + "如果他刚才是没答上来，可以带一句缓和（「这个确实偏门」），不用让他难堪。"
                     + "严禁自己编下一道题、严禁预告下一题的内容——下一题由系统出，你一开口就会穿帮。"
                     + "也不要讲「今天先到这儿」「你还有什么想问我的」这类整场结束的话。";
         }
