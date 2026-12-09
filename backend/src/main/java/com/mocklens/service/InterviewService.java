@@ -149,32 +149,36 @@ public class InterviewService {
         t.setCreatedAt(System.currentTimeMillis());
         turns.save(t);
 
-        int seq = turns.findBySessionIdOrderByIdAsc(s.getId()).size();
+        List<TurnEntity> allTurns = turns.findBySessionIdOrderByIdAsc(s.getId());
+        int seq = allTurns.size();
 
         String type = skip ? null : engine.decide(a, round, s.getPendingFollowType());
         if (!skip && "pressure".equals(s.getLevel()) && round < 2 && a.cov() >= 0.25 && type == null) {
             type = "deep";
         }
 
-        // 话术交给模型：追不追问由规则定，怎么问由模型写。
+        // 话术交给模型：追不追问由规则定，怎么开口由模型写。
         // 模型不可用/超时/格式不对就退回规则话术，面试流程不中断。
-        String reaction;
+        String say;
         String fuText = null;
         boolean aiSaid = false;
+        boolean inSpeech = false;
         if (skip) {
-            reaction = "没关系，这题先跳过。";
+            say = "没关系，这题先跳过。";
         } else {
             Optional<LlmInterviewer.Talk> talk = interviewer.talk(new LlmInterviewer.Ctx(
                     // 题干始终给原题：追问轮再拿追问当题目，模型会以为在重复问同一句
                     pos.name(), s.getLevel(), q.askFor(s.getId()), text,
                     a.hitTags(), a.missTags(), round, type,
-                    round > 0 ? s.getPendingFollowUp() : null));
+                    round > 0 ? s.getPendingFollowUp() : null,
+                    // 前面几轮聊过什么。不给这段，模型每轮都在对同一条回答做孤立点评
+                    recentHistory(allTurns)));
             aiSaid = talk.isPresent();
-            reaction = talk.map(LlmInterviewer.Talk::reaction)
-                    .orElseGet(() -> engine.react(a, seq));
+            say = talk.map(LlmInterviewer.Talk::say).orElseGet(() -> engine.react(a, seq));
             if (type != null) {
-                // 规则说该追问，就一定要追：模型没写追问（或写空）时用模板补上
-                fuText = talk.map(LlmInterviewer.Talk::followup).orElse("");
+                // 模型把追问写进了整段话里，就摘出来落库；摘不到（或模型没说话）才用模板补
+                fuText = talk.map(x -> LlmInterviewer.lastQuestion(x.say())).orElse("");
+                inSpeech = fuText != null && !fuText.isBlank() && say.contains(fuText);
                 if (fuText == null || fuText.isBlank()) {
                     fuText = engine.followUpText(q, type, a, text);
                 }
@@ -183,7 +187,7 @@ public class InterviewService {
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("analysis", analysisBrief(a));
-        out.put("reaction", reaction);
+        out.put("reaction", say);
         out.put("ai", aiSaid);
 
         if (type != null) {
@@ -195,6 +199,8 @@ public class InterviewService {
             fu.put("type", type);
             fu.put("round", round + 1);
             fu.put("text", fuText);
+            // true 表示这句话已经包含在上面的 reaction 里了，前端别再单独说一遍
+            fu.put("inSpeech", inSpeech);
             out.put("finished", false);
             out.put("followUp", fu);
             out.put("questionIndex", s.getCursor());
@@ -788,6 +794,32 @@ public class InterviewService {
         m.put("asks", q.asks());
         m.put("pointCount", q.points() == null ? 0 : q.points().size());
         return m;
+    }
+
+    /**
+     * 最近几轮的问与答，喂给模型当"聊到哪儿了"的底稿。
+     * <p>
+     * 少了这段，模型每轮只能看到"题目 + 这一条回答"，于是把同一条回答反复点评一遍，
+     * 表现为「你讲的是X，和Y不是一回事」轮轮重复——这才是"死板"的真正来源。
+     * 最后一个元素是刚落库的本轮，要排除掉。
+     */
+    private static List<String> recentHistory(List<TurnEntity> all) {
+        List<String> out = new ArrayList<>();
+        if (all == null || all.size() <= 1) return out;
+        List<TurnEntity> prev = all.subList(0, all.size() - 1);
+        int from = Math.max(0, prev.size() - 4);
+        for (TurnEntity t : prev.subList(from, prev.size())) {
+            String a = t.getAnswerText();
+            String ans = (a == null || a.isBlank()) ? "（这题跳过了）" : clipText(a, 150);
+            out.add("你问：" + clipText(t.getQuestionText(), 70) + " → 他答：" + ans);
+        }
+        return out;
+    }
+
+    private static String clipText(String s, int n) {
+        if (s == null) return "";
+        String t = s.replaceAll("\\s+", " ").trim();
+        return t.length() <= n ? t : t.substring(0, n) + "…";
     }
 
     private Map<String, Object> analysisBrief(Analysis a) {

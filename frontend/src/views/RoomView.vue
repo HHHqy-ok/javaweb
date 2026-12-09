@@ -312,7 +312,8 @@ async function send(text, skipped) {
 
     if (res.followUp) {
       round.value = res.followUp.round
-      await say(res.followUp.text)
+      // 模型把追问写在同一段话里了（inSpeech），上面已经念过，别再重复一遍
+      if (!res.followUp.inSpeech) await say(res.followUp.text)
       tip.value = '追问环节：补充新信息，不要重复上一句'
       ta.value?.focus()
       qStart = Date.now()
