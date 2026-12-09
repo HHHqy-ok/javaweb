@@ -1,0 +1,23 @@
+# 测试专用配置：会被 test-classes 优先加载，覆盖 src/main/resources/application.yml。
+# 两个目的：
+#   1. 用内存库，避免和本机正在运行的服务抢同一个 H2 文件（"Database may be already in use"）
+#   2. 关掉大模型，测试不联网、不吃额度、耗时不随网络抖动
+spring:
+  datasource:
+    url: jdbc:h2:mem:mocklens-test;MODE=MySQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+mocklens:
+  llm:
+    enabled: false
+    api-key: ""
