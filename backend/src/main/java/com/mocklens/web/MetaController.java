@@ -1,6 +1,7 @@
 package com.mocklens.web;
 
 import com.mocklens.kb.KnowledgeBaseService;
+import com.mocklens.llm.LlmInterviewer;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,9 +18,11 @@ import java.util.Map;
 public class MetaController {
 
     private final KnowledgeBaseService kb;
+    private final LlmInterviewer llm;
 
-    public MetaController(KnowledgeBaseService kb) {
+    public MetaController(KnowledgeBaseService kb, LlmInterviewer llm) {
         this.kb = kb;
+        this.llm = llm;
     }
 
     @GetMapping("/meta")
@@ -30,6 +33,8 @@ public class MetaController {
         m.put("cats", kb.cats());
         m.put("positions", kb.positions());
         m.put("stats", kb.data().meta().count());
+        // 前端据此决定是否显示「AI 面试官」标记；未配置模型时自然为 false
+        m.put("ai", llm.available());
         return m;
     }
 

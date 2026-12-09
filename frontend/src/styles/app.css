@@ -222,6 +222,9 @@ h1,h2,h3,h4,h5,p{margin:0}
 .rt-focus{display:inline-block;margin-top:4px;font-size:10.5px;color:#EAF1FF;
   background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);
   padding:1px 7px;border-radius:5px;letter-spacing:.02em}
+.rt-ai{display:inline-block;margin:4px 0 0 6px;font-size:10.5px;font-weight:600;color:#BFE0FF;
+  background:rgba(86,156,255,.16);border:1px solid rgba(120,180,255,.38);
+  padding:1px 7px;border-radius:5px;letter-spacing:.04em}
 .rt-mid{flex:1}
 .rt-mid .bar{height:3px;background:rgba(255,255,255,.09);border-radius:2px;overflow:hidden}
 .rt-mid .bar i{display:block;height:3px;background:var(--c);border-radius:2px;transition:width .5s ease}

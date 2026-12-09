@@ -17,6 +17,7 @@
 - H2 文件数据库（`MODE=MySQL`，可平滑切换 MySQL）
 - Bean Validation、Spring Boot Actuator
 - 自研拦截器鉴权（Bearer Token）、全局异常处理
+- 可选：OpenAI 兼容大模型接口（豆包 / DeepSeek / 通义 / 本地 vLLM），用于生成面试官话术
 - JUnit 5 + MockMvc + Spring Boot Test
 
 **前端**
@@ -135,8 +136,57 @@ npm run build        # 构建产物，可复制到 backend/src/main/resources/st
 
 ---
 
-## 七、说明
+## 七、接入大模型面试官（可选）
 
-- 题库与评分规则全部内置在本地，无外部网络依赖。
+面试官的话术默认由本地模板生成；配置模型后改为**模型实时生成**，会接住你回答里的具体细节，
+不再出现「嗯，我听到了」这种固定回应。
+
+**职责划分是刻意的**：追问方向（引导 / 深挖 / 边界）仍由本地规则决定，保证策略稳定、报告可复现；
+模型只负责「怎么把这句话说出来」。模型超时、报错、返回格式不对，一律自动退回模板，面试不会中断。
+
+### 配置步骤
+
+1. 复制 `backend/application-local.example.yml` 为 `backend/application-local.yml`
+2. 填入方舟 API Key（[火山引擎控制台](https://console.volcengine.com/ark) → API Key 管理）
+3. 在 `backend/` 目录正常启动即可，无需改代码
+
+```yaml
+mocklens:
+  llm:
+    enabled: true
+    base-url: https://ark.cn-beijing.volces.com/api/v3
+    api-key: 你的 Key
+    model: doubao-seed-1-6-250615   # 或控制台创建的接入点 ID（ep-xxxxxxxx）
+```
+
+也可以不改文件，直接用环境变量：
+
+```bash
+# Windows PowerShell
+$env:ARK_API_KEY="你的Key"; mvn spring-boot:run
+# macOS / Linux
+ARK_API_KEY=你的Key mvn spring-boot:run
+```
+
+> `application-local.yml` 已在 `.gitignore` 中，密钥不会被提交。
+
+### 换成别的模型
+
+接口用的是 OpenAI 兼容协议，改两行即可：
+
+| 服务 | base-url | model |
+|---|---|---|
+| 豆包（方舟） | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-1-6-250615` |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| 通义千问 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
+| 本地 Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5:7b` |
+
+配置生效后，面试间标题栏会显示「AI 面试官」标记；`GET /api/meta` 的 `ai` 字段为 `true`。
+
+---
+
+## 八、说明
+
+- 题库与评分规则全部内置在本地，无外部网络依赖；接入大模型是**可选项**，不配也能完整跑通。
 - 数据库默认为 H2 文件库，切换 MySQL 只需修改 `application.yml` 的 `url / driver / username / password`。
 - 前端为 Vue SPA，请通过 `http://localhost:8080` 访问；直接用 `file://` 打开会被浏览器拦截模块加载。

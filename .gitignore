@@ -30,7 +30,11 @@ desktop.ini
 ~$*
 *.tmp
 
-# ---- 本地环境 ----
+# ---- 本地环境 / 密钥 ----
 .env
 .env.local
 *.local
+# 真实 API Key 只放这里，示例见 application-local.example.yml
+application-local.yml
+application-local.yaml
+application-local.properties

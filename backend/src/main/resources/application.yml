@@ -6,6 +6,10 @@ server:
 spring:
   application:
     name: mocklens-server
+  config:
+    # 密钥不写进仓库：放在 backend/application-local.yml（已被 .gitignore 忽略）
+    # 也可以不改文件，直接用环境变量 ARK_API_KEY 启动
+    import: optional:file:./application-local.yml
   servlet:
     multipart:
       # 简历上传：单文件 5MB，整请求 6MB
@@ -31,6 +35,19 @@ spring:
   jackson:
     default-property-inclusion: non_null
     time-zone: GMT+8
+
+# 面试官话术使用的大模型。协议是 OpenAI 兼容的 /chat/completions，
+# 默认对接火山方舟（豆包）；换 DeepSeek / 通义 / 本地 vLLM 只改 base-url 与 model。
+# 没填 api-key 时自动走本地规则话术，功能不受影响。
+mocklens:
+  llm:
+    enabled: ${MOCKLENS_LLM_ENABLED:true}
+    base-url: ${ARK_BASE_URL:https://ark.cn-beijing.volces.com/api/v3}
+    api-key: ${ARK_API_KEY:}
+    model: ${ARK_MODEL:doubao-seed-1-6-250615}
+    temperature: 0.85
+    max-tokens: 400
+    timeout-ms: 15000
 
 management:
   endpoints:

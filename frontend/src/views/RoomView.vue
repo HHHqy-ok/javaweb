@@ -9,6 +9,7 @@
             {{ posTag }} · {{ levelText }} · 第 <em>{{ Math.min(qIndex + 1, total) }}</em>/{{ total }} 题
           </i>
           <span v-if="focusText" class="rt-focus" :title="focusReason">弱项专练 · {{ focusText }}</span>
+          <span v-if="aiOn" class="rt-ai" title="面试官的话由大模型结合你的回答实时生成">AI 面试官</span>
         </div>
       </div>
       <div class="rt-mid">
@@ -102,6 +103,8 @@ const rec = ref(false)
 const sess = ref(null)
 const qIndex = ref(0)
 const round = ref(0)
+/** 后端接了模型才显示「AI 面试官」，否则不给出误导性的标记。 */
+const aiOn = computed(() => !!app.meta?.ai)
 const color = ref('#2B5CE6')
 const posName = ref('')
 const posTag = ref('')

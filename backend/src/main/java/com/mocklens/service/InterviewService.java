@@ -11,6 +11,7 @@ import com.mocklens.engine.Analysis;
 import com.mocklens.engine.ScoringEngine;
 import com.mocklens.kb.Kb;
 import com.mocklens.kb.KnowledgeBaseService;
+import com.mocklens.llm.LlmInterviewer;
 import com.mocklens.repo.SessionRepository;
 import com.mocklens.repo.TurnRepository;
 import org.springframework.data.domain.Page;
@@ -41,15 +42,17 @@ public class InterviewService {
 
     private final KnowledgeBaseService kb;
     private final ScoringEngine engine;
+    private final LlmInterviewer interviewer;
     private final SessionRepository sessions;
     private final TurnRepository turns;
     private final ObjectMapper mapper;
     private final Random random = new Random();
 
-    public InterviewService(KnowledgeBaseService kb, ScoringEngine engine,
+    public InterviewService(KnowledgeBaseService kb, ScoringEngine engine, LlmInterviewer interviewer,
                             SessionRepository sessions, TurnRepository turns, ObjectMapper mapper) {
         this.kb = kb;
         this.engine = engine;
+        this.interviewer = interviewer;
         this.sessions = sessions;
         this.turns = turns;
         this.mapper = mapper;
@@ -147,21 +150,44 @@ public class InterviewService {
         turns.save(t);
 
         int seq = turns.findBySessionIdOrderByIdAsc(s.getId()).size();
-        // 跳过不评价；作答才给反应，且反应与作答质量同档，不会答得差还被夸结构好
-        String reaction = skip ? "没关系，这题先跳过。" : engine.react(a, seq);
 
         String type = skip ? null : engine.decide(a, round, s.getPendingFollowType());
         if (!skip && "pressure".equals(s.getLevel()) && round < 2 && a.cov() >= 0.25 && type == null) {
             type = "deep";
         }
 
+        // 话术交给模型：追不追问由规则定，怎么问由模型写。
+        // 模型不可用/超时/格式不对就退回规则话术，面试流程不中断。
+        String reaction;
+        String fuText = null;
+        boolean aiSaid = false;
+        if (skip) {
+            reaction = "没关系，这题先跳过。";
+        } else {
+            Optional<LlmInterviewer.Talk> talk = interviewer.talk(new LlmInterviewer.Ctx(
+                    // 题干始终给原题：追问轮再拿追问当题目，模型会以为在重复问同一句
+                    pos.name(), s.getLevel(), q.askFor(s.getId()), text,
+                    a.hitTags(), a.missTags(), round, type,
+                    round > 0 ? s.getPendingFollowUp() : null));
+            aiSaid = talk.isPresent();
+            reaction = talk.map(LlmInterviewer.Talk::reaction)
+                    .orElseGet(() -> engine.react(a, seq));
+            if (type != null) {
+                // 规则说该追问，就一定要追：模型没写追问（或写空）时用模板补上
+                fuText = talk.map(LlmInterviewer.Talk::followup).orElse("");
+                if (fuText == null || fuText.isBlank()) {
+                    fuText = engine.followUpText(q, type, a, text);
+                }
+            }
+        }
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("analysis", analysisBrief(a));
         out.put("reaction", reaction);
+        out.put("ai", aiSaid);
 
         if (type != null) {
             s.setRound(round + 1);
-            String fuText = engine.followUpText(q, type, a, text);
             s.setPendingFollowUp(fuText);
             s.setPendingFollowType(type);
             sessions.save(s);
