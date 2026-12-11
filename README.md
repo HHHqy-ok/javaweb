@@ -156,8 +156,12 @@ mocklens:
     enabled: true
     base-url: https://ark.cn-beijing.volces.com/api/v3
     api-key: 你的 Key
-    model: doubao-seed-1-6-250615   # 或控制台创建的接入点 ID（ep-xxxxxxxx）
+    model: doubao-seed-2-1-lite-260915   # 或控制台创建的接入点 ID（ep-xxxxxxxx）
+    thinking: off                        # 关闭深度思考：开着会 30s+ 甚至超时
 ```
+
+> `thinking` 建议显式写 `off`。不配或配成 `on` 时，豆包会先跑一大段推理再出正文，
+> 15s 超时后就被降级成本地模板话术了；关掉之后一轮约 1～2s。
 
 也可以不改文件，直接用环境变量：
 
@@ -176,7 +180,7 @@ ARK_API_KEY=你的Key mvn spring-boot:run
 
 | 服务 | base-url | model |
 |---|---|---|
-| 豆包（方舟） | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-1-6-250615` |
+| 豆包（方舟） | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-2-1-lite-260915` |
 | DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
 | 通义千问 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
 | 本地 Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5:7b` |
