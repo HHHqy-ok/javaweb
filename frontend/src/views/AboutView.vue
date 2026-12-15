@@ -67,6 +67,12 @@
       </table>
     </section>
 
+
+    <section class="panel">
+      <h3 class="ph"><span>06</span>评审与过程证据</h3>
+      <p class="body">五维评分标准（实用性 25% / 创新性 15% / 完整度 25% / 难度 15% / 团队合作与项目管理 20%）已落到系统内的「评审与过程」页：痛点—功能—证据对照、具名竞品、主链路闭环、技术难点验证与周任务动态评分均可现场核对。</p>
+      <router-link class="btn btn-sm btn-primary" to="/review">打开评审与过程 →</router-link>
+    </section>
     <section class="panel">
       <h3 class="ph"><span>05</span>数据与隐私</h3>
       <p class="body">
