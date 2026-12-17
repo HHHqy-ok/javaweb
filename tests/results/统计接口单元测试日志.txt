@@ -1,0 +1,32 @@
+15:44:00.310 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.mocklens.StatsApiTest]: StatsApiTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+15:44:00.426 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.mocklens.MockLensApplication for test class com.mocklens.StatsApiTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2026-12-17T15:44:00.856+08:00  INFO 26200 --- [           main] com.mocklens.StatsApiTest                : Starting StatsApiTest using Java 17.0.12 with PID 26200 (started by 张家豪 in F:\javaweb\AI模拟面试\源码\backend)
+2026-12-17T15:44:00.858+08:00  INFO 26200 --- [           main] com.mocklens.StatsApiTest                : No active profile set, falling back to 1 default profile: "default"
+2026-12-17T15:44:01.785+08:00  INFO 26200 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-17T15:44:01.840+08:00  INFO 26200 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 47 ms. Found 4 JPA repository interfaces.
+2026-12-17T15:44:02.541+08:00  INFO 26200 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-17T15:44:02.621+08:00  INFO 26200 --- [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.4.4.Final
+2026-12-17T15:44:02.664+08:00  INFO 26200 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-17T15:44:02.906+08:00  INFO 26200 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-17T15:44:02.926+08:00  INFO 26200 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-17T15:44:03.063+08:00  INFO 26200 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:mocklens-stats-test user=SA
+2026-12-17T15:44:03.064+08:00  INFO 26200 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-17T15:44:03.728+08:00  INFO 26200 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-17T15:44:03.756+08:00  INFO 26200 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-17T15:44:04.652+08:00  INFO 26200 --- [           main] com.mocklens.kb.KnowledgeBaseService     : 知识库已加载：10 个岗位 / 172 道题 / 172 个知识单元
+2026-12-17T15:44:04.661+08:00  INFO 26200 --- [           main] com.mocklens.llm.LlmSettings             : 面试官话术：未配置 Key，全部走本地规则话术
+2026-12-17T15:44:05.199+08:00  INFO 26200 --- [           main] o.s.b.a.w.s.WelcomePageHandlerMapping    : Adding welcome page: class path resource [static/index.html]
+2026-12-17T15:44:06.139+08:00  INFO 26200 --- [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-17T15:44:06.139+08:00  INFO 26200 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-17T15:44:06.148+08:00  INFO 26200 --- [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint(s) beneath base path '/actuator'
+2026-12-17T15:44:06.164+08:00  INFO 26200 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 25 ms
+2026-12-17T15:44:06.249+08:00  INFO 26200 --- [           main] com.mocklens.StatsApiTest                : Started StatsApiTest in 5.673 seconds (process running for 6.563)

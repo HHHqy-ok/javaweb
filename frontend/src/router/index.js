@@ -13,6 +13,7 @@ const routes = [
   { path: '/room/:id', name: 'room', component: () => import('../views/RoomView.vue'), meta: { dark: true } },
   { path: '/report/:id', name: 'report', component: () => import('../views/ReportView.vue') },
   { path: '/history', name: 'history', component: () => import('../views/HistoryView.vue') },
+  { path: '/stats', name: 'stats', component: () => import('../views/StatsView.vue') },
   { path: '/about', name: 'about', component: () => import('../views/AboutView.vue') },
   { path: '/review', name: 'review', component: () => import('../views/ReviewView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/' }

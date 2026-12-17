@@ -20,6 +20,10 @@
 
       <section class="sec">
         <div class="card chart-card"><TrendChart :points="points" :height="240" /></div>
+        <p class="growth-tip">
+          想看六维雷达、进步幅度与跨场次弱项归纳？
+          <router-link to="/stats">打开能力成长页 →</router-link>
+        </p>
       </section>
 
       <section class="sec">
@@ -156,6 +160,11 @@ onMounted(() => load(0))
 </script>
 
 <style scoped>
+.growth-tip {
+  margin: 10px 2px 0; font-size: 12.5px; color: var(--muted);
+}
+.growth-tip a { color: var(--primary); font-weight: 600; text-decoration: none; }
+.growth-tip a:hover { text-decoration: underline; }
 .pager {
   display: flex; align-items: center; justify-content: center; gap: 16px;
   margin-top: 18px;

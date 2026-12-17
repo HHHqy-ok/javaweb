@@ -96,6 +96,12 @@ const httpApi = {
   history: (page = 0, size = 8) => http.get('/sessions', { params: { page, size } }),
   remove: (id) => http.delete(`/sessions/${id}`),
 
+  /** 能力成长分析：总览 / 六维雷达 / 成长曲线 / 弱项聚合。 */
+  statsOverview: () => http.get('/stats/overview'),
+  statsRadar: () => http.get('/stats/radar'),
+  statsTrend: (limit = 12) => http.get('/stats/trend', { params: { limit } }),
+  statsWeakness: () => http.get('/stats/weakness'),
+
   /** 简历上传：multipart，交给 axios 自动生成 boundary，不要手写 Content-Type。 */
   resumeParse: (file) => {
     const fd = new FormData()

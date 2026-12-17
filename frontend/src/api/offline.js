@@ -1091,6 +1091,154 @@ function remove(id) {
 }
 
 /* ============================================================
+   能力成长统计（离线版基于 localStorage 记录，口径与后端一致）
+   ============================================================ */
+const DIMS = [
+  { key: 'tech', name: '专业准确度', en: 'Accuracy', desc: '是否命中岗位核心专业要点' },
+  { key: 'depth', name: '思考深度', en: 'Depth', desc: '原理、边界与取舍' },
+  { key: 'logic', name: '逻辑严谨性', en: 'Logic', desc: '结论先行与分点结构' },
+  { key: 'expr', name: '表达清晰度', en: 'Expression', desc: '语速、填充词与句长' },
+  { key: 'comm', name: '沟通应变', en: 'Communication', desc: '接住追问并补充新信息' },
+  { key: 'match', name: '岗位匹配度', en: 'Fit', desc: '术语体系与关注点' }
+]
+const STAT_TARGET = 75
+
+function finishedAsc() {
+  const u = currentUser()
+  return Object.values(load().sessions)
+    .filter((s) => s.status === 'FINISHED' && (!s.uid || (u && s.uid === u.id)))
+    .sort((a, b) => a.startedAt - b.startedAt)
+}
+
+function statsOverview() {
+  const all = finishedAsc()
+  const base = {
+    count: all.length, avgTotal: 0, bestTotal: 0, firstTotal: 0, latestTotal: 0,
+    delta: 0, slope: 0, momentum: all.length ? '基本平稳' : '暂无数据',
+    gradeDist: {}, posDist: {}, avgDims: {}, activeDays: 0, recent7: 0,
+    totalQuestions: 0, totalTurns: 0, firstAt: null, lastAt: null
+  }
+  if (!all.length) return base
+  const sum = all.reduce((a, s) => a + (s.total || 0), 0)
+  const first = all[0].total || 0
+  const latest = all[all.length - 1].total || 0
+  const grades = {}, pos = {}, dimSum = {}, dimCnt = {}
+  const days = new Set()
+  let q = 0
+  for (const s of all) {
+    grades[s.grade || '-'] = (grades[s.grade || '-'] || 0) + 1
+    const pn = (pById.get(s.pos) || {}).name || s.pos
+    pos[pn] = (pos[pn] || 0) + 1
+    q += (s.qids || []).length
+    days.add(new Date(s.startedAt).toISOString().slice(0, 10))
+    for (const [k, v] of Object.entries(s.dims || {})) {
+      if (typeof v !== 'number') continue
+      dimSum[k] = (dimSum[k] || 0) + v
+      dimCnt[k] = (dimCnt[k] || 0) + 1
+    }
+  }
+  const avgDims = {}
+  for (const k of Object.keys(dimSum)) avgDims[k] = Math.round(dimSum[k] / (dimCnt[k] || 1))
+  const delta = latest - first
+  const recent7 = all.filter((s) => Date.now() - s.startedAt <= 7 * 86400000).length
+  return {
+    count: all.length,
+    avgTotal: Math.round(sum / all.length),
+    bestTotal: Math.max(...all.map((s) => s.total || 0)),
+    firstTotal: first, latestTotal: latest, delta,
+    slope: 0,
+    momentum: all.length < 2 ? '样本不足' : delta > 3 ? '稳步进步' : delta < -3 ? '需要加强' : '基本平稳',
+    gradeDist: grades, posDist: pos, avgDims,
+    activeDays: days.size, recent7,
+    totalQuestions: q, totalTurns: q,
+    firstAt: all[0].startedAt, lastAt: all[all.length - 1].startedAt
+  }
+}
+
+function statsRadar() {
+  const all = finishedAsc()
+  const dimSum = {}, dimCnt = {}, best = {}, latest = {}
+  for (const s of all) {
+    const isLast = s === all[all.length - 1]
+    for (const [k, v] of Object.entries(s.dims || {})) {
+      if (typeof v !== 'number') continue
+      dimSum[k] = (dimSum[k] || 0) + v
+      dimCnt[k] = (dimCnt[k] || 0) + 1
+      best[k] = Math.max(best[k] || 0, v)
+      if (isLast) latest[k] = v
+    }
+  }
+  const dims = DIMS.map((d) => {
+    const avg = dimCnt[d.key] ? Math.round(dimSum[d.key] / dimCnt[d.key]) : 0
+    const lv = latest[d.key] || 0
+    return {
+      ...d, avg, latest: lv, delta: dimCnt[d.key] ? lv - avg : 0,
+      peak: best[d.key] || 0, target: STAT_TARGET,
+      percent: Math.min(100, Math.round(avg * 100 / STAT_TARGET)),
+      level: avg >= 85 ? '优秀' : avg >= 75 ? '达标' : avg >= 60 ? '待提升' : '薄弱'
+    }
+  })
+  const byAvg = [...dims].sort((a, b) => b.avg - a.avg)
+  const strong = byAvg.filter((d) => d.avg > 0).slice(0, 2).map((d) => d.key)
+  const weak = [...byAvg].reverse().filter((d) => d.avg > 0).slice(0, 2).map((d) => d.key)
+  const ready = dims.filter((d) => d.avg >= STAT_TARGET).length
+  const nameOf = (k) => (DIMS.find((d) => d.key === k) || {}).name || k
+  return {
+    count: all.length, dims, strong, weak, ready, total: DIMS.length,
+    advice: !all.length ? '完成第一场模拟面试后，这里会生成你的六维能力画像。'
+      : ready === DIMS.length ? '六个维度均已达标，建议挑战更高难度或换岗位继续练。'
+      : weak.length ? `当前最需要补的是「${weak.map(nameOf).join('、')}」；你的优势在「${strong.map(nameOf).join('、')}」。` : '继续完成几场面试，画像会随数据变得更准确。'
+  }
+}
+
+function statsTrend(limit = 12) {
+  const n = Math.max(1, Math.min(50, limit))
+  const all = finishedAsc()
+  const window = all.slice(Math.max(0, all.length - n))
+  const points = window.map((s) => ({
+    id: s.id, at: s.endedAt == null ? s.startedAt : s.endedAt,
+    total: s.total || 0, grade: s.grade || '-', pos: s.pos,
+    posName: (pById.get(s.pos) || {}).name || s.pos, dims: s.dims || {}
+  }))
+  const series = {}
+  DIMS.forEach((d) => {
+    series[d.key] = window.map((s) => (s.dims || {})[d.key] || 0)
+  })
+  return { range: window.length, totalCount: all.length, points, series, slope: 0 }
+}
+
+function statsWeakness() {
+  const all = finishedAsc()
+  const sum = {}, cnt = {}
+  for (const s of all) {
+    for (const [k, v] of Object.entries(s.dims || {})) {
+      if (typeof v !== 'number') continue
+      sum[k] = (sum[k] || 0) + v
+      cnt[k] = (cnt[k] || 0) + 1
+    }
+  }
+  const tasks = {
+    tech: '把失分题的核心考点抄成卡片，合上答案口述一遍再对照缺项。',
+    depth: '每个回答补一句边界与代价：什么情况下不成立、代价是什么。',
+    logic: '统一用「结论 → 三点 → 收口」结构，先写关键词再开口。',
+    expr: '录音三遍，控制在 200 字/分，砍掉填充词。',
+    comm: '找同伴追问两次，练「补充新信息」而不是重复原话。',
+    match: '把口语换成岗位术语，用目标岗位的规范表达。'
+  }
+  const focusDims = DIMS
+    .map((d) => ({ key: d.key, name: d.name, avg: cnt[d.key] ? Math.round(sum[d.key] / cnt[d.key]) : 0 }))
+    .filter((d) => cnt[d.key] && d.avg < STAT_TARGET)
+    .sort((a, b) => a.avg - b.avg)
+    .map((d) => ({ ...d, task: tasks[d.key] || '结合报告重做失分题并复述。' }))
+  return {
+    count: all.length, tagKinds: 0, hotTags: [], focusDims, target: STAT_TARGET,
+    advice: all.length < 2 ? '数据不足，完成两场以上模拟面试后即可看到跨场次的弱项归纳。'
+      : focusDims.length ? `优先补齐「${focusDims.slice(0, 2).map((d) => d.name).join('、')}」。`
+      : '六个维度均已达标，保持节奏即可。'
+  }
+}
+
+/* ============================================================
    简历解析（与后端 ResumeService 同一套口径）
    ============================================================ */
 const JD_SEP = /[\s/、，,与和及或]+/
@@ -1357,6 +1505,11 @@ export const offlineApi = {
   retrain: async (id, count = 4) => retrain(id, count),
   history: async (page = 0, size = 8) => history(page, size),
   remove: async (id) => remove(id),
+
+  statsOverview: async () => statsOverview(),
+  statsRadar: async () => statsRadar(),
+  statsTrend: async (limit = 12) => statsTrend(limit),
+  statsWeakness: async () => statsWeakness(),
 
   resumeParse: async (file) => {
     const name = file?.name || 'resume'
