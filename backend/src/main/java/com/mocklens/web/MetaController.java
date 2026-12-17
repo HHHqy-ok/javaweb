@@ -32,6 +32,7 @@ public class MetaController {
         m.put("dims", kb.dims());
         m.put("cats", kb.cats());
         m.put("positions", kb.positions());
+        m.put("bizLines", kb.bizLines());
         m.put("stats", kb.data().meta().count());
         // 前端据此决定是否显示「AI 面试官」标记；未配置模型时自然为 false
         m.put("ai", llm.available());

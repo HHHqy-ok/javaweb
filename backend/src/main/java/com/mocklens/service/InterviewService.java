@@ -65,6 +65,10 @@ public class InterviewService {
     public Map<String, Object> start(StartRequest req, String ownerId) {
         Kb.Position pos = kb.position(req.positionId())
                 .orElseThrow(() -> ApiException.badRequest("未知岗位：" + req.positionId()));
+        String bizLine = req.bizLineOrDefault();
+        if (!kb.allows(bizLine, pos.id())) {
+            throw ApiException.badRequest("岗位「" + pos.name() + "」不属于该业务线");
+        }
         String level = req.levelOrDefault();
         if (!List.of(LEVELS).contains(level)) throw ApiException.badRequest("未知强度：" + level);
 
@@ -79,6 +83,8 @@ public class InterviewService {
         s.setPositionId(pos.id());
         s.setLevel(level);
         s.setMode(req.modeOrDefault());
+        s.setBizLine(bizLine);
+        s.setSource(req.sourceOrDefault());
         s.setQuestionCount(picked.size());
         s.setQuestionIds(String.join(",", picked.stream().map(Kb.Question::id).toList()));
         s.setStartedAt(System.currentTimeMillis());
@@ -92,6 +98,8 @@ public class InterviewService {
         out.put("position", positionView(pos));
         out.put("level", level);
         out.put("mode", s.getMode());
+        out.put("bizLine", s.getBizLine());
+        out.put("source", s.getSource());
         out.put("questionCount", picked.size());
         out.put("startedAt", s.getStartedAt());
         out.put("questions", picked.stream().map(q -> questionBrief(q, s.getId())).toList());
@@ -172,7 +180,9 @@ public class InterviewService {
                     a.hitTags(), a.missTags(), round, type,
                     round > 0 ? s.getPendingFollowUp() : null,
                     // 前面几轮聊过什么。不给这段，模型每轮都在对同一条回答做孤立点评
-                    recentHistory(allTurns)));
+                    recentHistory(allTurns),
+                    // 岗位化追问：注入该岗位的追问风格与本场最看重的能力维度
+                    posFocus(pos), topDimName(pos)));
             aiSaid = talk.isPresent();
             say = talk.map(LlmInterviewer.Talk::say).orElseGet(() -> engine.react(a, seq));
             if (type != null) {
@@ -180,7 +190,8 @@ public class InterviewService {
                 fuText = talk.map(x -> LlmInterviewer.lastQuestion(x.say())).orElse("");
                 inSpeech = fuText != null && !fuText.isBlank() && say.contains(fuText);
                 if (fuText == null || fuText.isBlank()) {
-                    fuText = engine.followUpText(q, type, a, text);
+                    // 规则话术也按岗位风格差异化：模型不可用/没摘到追问时仍能体现岗位差异
+                    fuText = engine.followUpText(q, type, a, text, pos);
                 }
             }
         }
@@ -600,6 +611,8 @@ public class InterviewService {
         m.put("position", pos == null ? null : positionView(pos));
         m.put("level", s.getLevel());
         m.put("mode", s.getMode());
+        m.put("bizLine", s.getBizLine() == null ? "personal" : s.getBizLine());
+        m.put("source", s.getSource() == null ? "manual" : s.getSource());
         m.put("status", s.getStatus());
         m.put("cursor", s.getCursor());
         m.put("round", s.getRound());
@@ -745,7 +758,8 @@ public class InterviewService {
         List<String> ids = picked.values().stream().limit(Math.max(1, count)).map(Kb.Question::id).toList();
         if (ids.isEmpty()) throw ApiException.badRequest("同岗位暂无可练题目");
 
-        Map<String, Object> out = start(new StartRequest(pos.id(), s.getLevel(), ids.size(), s.getMode(), ids), ownerId);
+        Map<String, Object> out = start(new StartRequest(pos.id(), s.getLevel(), ids.size(), s.getMode(), ids,
+                s.getBizLine(), "weak"), ownerId);
         out.put("focus", focus);
         out.put("fromSession", sessionId);
         out.put("reason", "上一场最低的两维是「" + focus.get(0) + "」和「" + focus.get(1)
@@ -753,6 +767,42 @@ public class InterviewService {
         out.put("greeting", out.get("greeting") + "这场我按你上一场最弱的两个维度挑了题："
                 + focus.get(0) + "、" + focus.get(1) + "，重点看你这次能不能补上第二层。");
         return out;
+    }
+
+    /**
+     * 岗位化追问的风格来源：优先用 caliber.comm（追问风格），
+     * 拼上 caliber.depth（取舍要求）与 jd 前两项，让模型知道这个岗位"往哪压"。
+     */
+    private String posFocus(Kb.Position p) {
+        if (p == null || p.caliber() == null) return null;
+        StringBuilder sb = new StringBuilder();
+        String comm = p.caliber().get("comm");
+        String depth = p.caliber().get("depth");
+        if (comm != null && !comm.isBlank()) sb.append(comm);
+        if (depth != null && !depth.isBlank()) sb.append(' ').append(depth);
+        if (p.jd() != null && !p.jd().isEmpty()) {
+            sb.append(" 本岗位核心考点：")
+              .append(String.join("、", p.jd().subList(0, Math.min(3, p.jd().size()))));
+        }
+        return sb.toString().isBlank() ? null : sb.toString();
+    }
+
+    /** 权重最高的维度名，作为模型追问时的隐性倾向，不直接念出来。 */
+    private String topDimName(Kb.Position p) {
+        if (p == null || p.weight() == null || p.weight().isEmpty()) return null;
+        String top = p.weight().entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey).orElse(null);
+        if (top == null) return null;
+        return switch (top) {
+            case "tech" -> "专业准确度";
+            case "depth" -> "思考深度";
+            case "logic" -> "逻辑严谨性";
+            case "expr" -> "表达清晰度";
+            case "comm" -> "沟通应变";
+            case "match" -> "岗位匹配度";
+            default -> top;
+        };
     }
 
     private Map<String, Object> positionView(Kb.Position p) {

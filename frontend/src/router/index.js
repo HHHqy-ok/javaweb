@@ -16,6 +16,8 @@ const routes = [
   { path: '/stats', name: 'stats', component: () => import('../views/StatsView.vue') },
   { path: '/about', name: 'about', component: () => import('../views/AboutView.vue') },
   { path: '/review', name: 'review', component: () => import('../views/ReviewView.vue') },
+  { path: '/quality', name: 'quality', component: () => import('../views/QualityView.vue') },
+  { path: '/admin', name: 'admin', component: () => import('../views/AdminView.vue'), meta: { requiresAdmin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
@@ -38,6 +40,10 @@ router.beforeEach(async (to) => {
 
   if (!auth.loggedIn) {
     return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
+  }
+
+  if (to.meta.requiresAdmin && !auth.isAdmin) {
+    return { name: 'home' }
   }
 
   return true

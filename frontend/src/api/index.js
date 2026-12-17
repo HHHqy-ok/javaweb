@@ -102,6 +102,10 @@ const httpApi = {
   statsTrend: (limit = 12) => http.get('/stats/trend', { params: { limit } }),
   statsWeakness: () => http.get('/stats/weakness'),
 
+  /** 管理员：跨学员汇总与明细。非管理员调用返回 403。 */
+  adminOverview: (biz = 'all') => http.get('/admin/overview', { params: { biz } }),
+  adminSessions: (biz = 'all', limit = 30) => http.get('/admin/sessions', { params: { biz, limit } }),
+
   /** 简历上传：multipart，交给 axios 自动生成 boundary，不要手写 Content-Type。 */
   resumeParse: (file) => {
     const fd = new FormData()

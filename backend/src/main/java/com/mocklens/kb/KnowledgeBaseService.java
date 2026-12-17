@@ -54,6 +54,19 @@ public class KnowledgeBaseService {
 
     public Map<String, Kb.Cat> cats() { return data.cats(); }
 
+    public List<Kb.BizLine> bizLines() { return data.bizLinesOrEmpty(); }
+
+    public Optional<Kb.BizLine> bizLine(String id) {
+        return bizLines().stream().filter(b -> b.id().equals(id)).findFirst();
+    }
+
+    /** 岗位是否在该业务线白名单内。业务线不存在时放行，保持向后兼容。 */
+    public boolean allows(String bizLineId, String positionId) {
+        if (bizLineId == null || bizLineId.isBlank()) return true;
+        Kb.BizLine b = bizLine(bizLineId).orElse(null);
+        return b == null || b.positions() == null || b.positions().contains(positionId);
+    }
+
     public List<Kb.Position> positions() { return data.positions(); }
 
     public Optional<Kb.Position> position(String id) {

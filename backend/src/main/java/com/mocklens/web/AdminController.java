@@ -1,0 +1,43 @@
+package com.mocklens.web;
+
+import com.mocklens.domain.UserEntity;
+import com.mocklens.service.AdminService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+/**
+ * 管理员接口：跨学员汇总与明细。
+ * 身份从 AuthInterceptor 写入的 request attribute 取，前端传的 uid 一律不信任。
+ */
+@RestController
+@RequestMapping("/api/admin")
+public class AdminController {
+
+    private final AdminService admin;
+
+    public AdminController(AdminService admin) {
+        this.admin = admin;
+    }
+
+    @GetMapping("/overview")
+    public Map<String, Object> overview(HttpServletRequest req,
+                                        @RequestParam(required = false) String biz) {
+        return admin.overview(requireUser(req), biz);
+    }
+
+    @GetMapping("/sessions")
+    public Map<String, Object> sessions(HttpServletRequest req,
+                                        @RequestParam(required = false) String biz,
+                                        @RequestParam(defaultValue = "30") int limit) {
+        return admin.sessions(requireUser(req), biz, limit);
+    }
+
+    private UserEntity requireUser(HttpServletRequest req) {
+        return (UserEntity) req.getAttribute("user");
+    }
+}

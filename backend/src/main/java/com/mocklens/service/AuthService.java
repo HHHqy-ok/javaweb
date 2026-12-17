@@ -40,6 +40,10 @@ public class AuthService {
 
     private static final String DEMO_USER = "demo";
     private static final String DEMO_PASS = "123456";
+    private static final String ADMIN_USER = "admin";
+    private static final String ADMIN_PASS = "Admin@123456";
+    /** 自注册管理员所需邀请码，可用环境变量覆盖，避免任何人都能提权。 */
+    private static final String ADMIN_CODE = System.getenv().getOrDefault("MOCKLENS_ADMIN_CODE", "MOCKLENS-ADMIN-2026");
 
     private final UserRepository users;
     private final AuthTokenRepository tokens;
@@ -58,6 +62,13 @@ public class AuthService {
 
     @Transactional
     public Map<String, Object> register(String username, String nickname, String password) {
+        return register(username, nickname, password, "student", null, null);
+    }
+
+    /** 带角色与业务线的注册。申请 admin 必须提供正确邀请码，否则拒绝提权。 */
+    @Transactional
+    public Map<String, Object> register(String username, String nickname, String password,
+                                        String role, String bizLine, String adminCode) {
         String name = username == null ? "" : username.trim();
         String nick = nickname == null ? "" : nickname.trim();
         String pwd = password == null ? "" : password;
@@ -77,8 +88,22 @@ public class AuthService {
 
         UserEntity u = new UserEntity();
         u.setId("u" + Long.toString(System.currentTimeMillis(), 36) + Integer.toString(random.nextInt(1296), 36));
+        String wantedRole = (role == null || role.isBlank()) ? "student" : role.trim().toLowerCase();
+        if (!wantedRole.equals("student") && !wantedRole.equals("admin")) {
+            throw ApiException.badRequest("角色只能是 student 或 admin");
+        }
+        if (wantedRole.equals("admin") && !ADMIN_CODE.equals(adminCode)) {
+            throw ApiException.badRequest("管理员邀请码不正确");
+        }
+        String wantedBiz = (bizLine == null || bizLine.isBlank()) ? "personal" : bizLine.trim();
+        if (!List.of("campus", "enterprise", "personal").contains(wantedBiz)) {
+            throw ApiException.badRequest("未知业务线：" + wantedBiz);
+        }
+
         u.setUsername(name);
         u.setNickname(nick.isEmpty() ? name : nick);
+        u.setRole(wantedRole);
+        u.setBizLine(wantedBiz);
         String salt = newSalt();
         u.setSalt(salt);
         u.setPasswordHash(derive(pwd, salt));
@@ -133,6 +158,8 @@ public class AuthService {
         m.put("id", u.getId());
         m.put("username", u.getUsername());
         m.put("nickname", u.getNickname());
+        m.put("role", u.getRole() == null ? "student" : u.getRole());
+        m.put("bizLine", u.getBizLine() == null ? "personal" : u.getBizLine());
         m.put("createdAt", u.getCreatedAt());
         m.put("lastLoginAt", u.getLastLoginAt());
         return m;
@@ -177,11 +204,43 @@ public class AuthService {
             demo.setId("u" + Long.toString(System.currentTimeMillis(), 36) + "demo");
             demo.setUsername(DEMO_USER);
             demo.setNickname("演示账号");
+            demo.setRole("student");
+            demo.setBizLine("personal");
             String salt = newSalt();
             demo.setSalt(salt);
             demo.setPasswordHash(derive(DEMO_PASS, salt));
             demo.setCreatedAt(System.currentTimeMillis());
             users.save(demo);
+        } else {
+            if (demo.getRole() == null) demo.setRole("student");
+            if (demo.getBizLine() == null) demo.setBizLine("personal");
+            users.save(demo);
+        }
+
+        // 预置管理员账号：评委可直接登录体验跨学员汇总与业务线管理，无需申请邀请码
+        UserEntity admin = users.findByUsername(ADMIN_USER).orElse(null);
+        if (admin == null) {
+            admin = new UserEntity();
+            admin.setId("u" + Long.toString(System.currentTimeMillis(), 36) + "admin");
+            admin.setUsername(ADMIN_USER);
+            admin.setNickname("管理员");
+            admin.setRole("admin");
+            admin.setBizLine("enterprise");
+            String salt = newSalt();
+            admin.setSalt(salt);
+            admin.setPasswordHash(derive(ADMIN_PASS, salt));
+            admin.setCreatedAt(System.currentTimeMillis());
+            users.save(admin);
+        } else {
+            if (!"admin".equals(admin.getRole())) { admin.setRole("admin"); users.save(admin); }
+        }
+
+        // 老数据库升级后 role 列允许为 null，这里把历史账号统一补齐为 student
+        for (UserEntity u : users.findAll()) {
+            boolean changed = false;
+            if (u.getRole() == null || u.getRole().isBlank()) { u.setRole("student"); changed = true; }
+            if (u.getBizLine() == null || u.getBizLine().isBlank()) { u.setBizLine("personal"); changed = true; }
+            if (changed) users.save(u);
         }
 
         // 多用户改造前产生的记录没有归属，统一挂到演示账号，避免历史凭空消失

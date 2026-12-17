@@ -93,10 +93,31 @@
         </section>
 
         <section class="panel">
+          <h3 class="ph"><span>00</span>业务场景<i class="ph-opt">同一引擎 · 多种用途</i></h3>
+          <p class="bl-hint">不同场景共用同一套评分引擎，但岗位范围、推荐强度与关注指标不同。切换后岗位列表会自动收敛到该场景可用的岗位。</p>
+          <div class="biz-grid">
+            <button
+              v-for="b in bizLines"
+              :key="b.id"
+              class="biz-card"
+              :class="{ on: cfg.bizLine === b.id }"
+              :style="{ '--bc': b.color }"
+              @click="pickBiz(b)"
+            >
+              <span class="biz-tag">{{ b.tag }}</span>
+              <b>{{ b.name }}</b>
+              <i>{{ b.scene }}</i>
+              <em>{{ b.positions.length }} 个岗位 · {{ levelText(b.defaultLevel) }}</em>
+            </button>
+          </div>
+          <p v-if="activeBiz" class="biz-desc">{{ activeBiz.desc }} <span>关注：{{ activeBiz.kpi }}</span></p>
+        </section>
+
+        <section class="panel">
           <h3 class="ph"><span>01</span>目标岗位</h3>
           <div class="opt-list opt-grid">
             <button
-              v-for="p in positions"
+              v-for="p in visiblePositions"
               :key="p.id"
               class="opt"
               :class="{ on: cfg.pos === p.id }"
@@ -198,7 +219,7 @@ const CAT_TEXT = computed(() =>
 )
 
 const app = useAppStore()
-const { cfg, dims, positions, cats, position: pos } = storeToRefs(app)
+const { cfg, dims, positions, cats, position: pos, bizLines } = storeToRefs(app)
 const route = useRoute()
 const router = useRouter()
 
@@ -222,6 +243,29 @@ const voiceHint = computed(() => {
     ? '语音模式下会同时记录作答时长，用于估算语速；识别结果可手动修改。'
     : '当前浏览器不支持语音识别（建议 Chrome / Edge），将自动回退为文字输入。'
 })
+
+const activeBiz = computed(() => bizLines.value.find((b) => b.id === cfg.value.bizLine) || null)
+
+/** 业务线白名单收敛岗位：切换场景后若当前岗位不在列表内，自动切到第一个可用岗位。 */
+const visiblePositions = computed(() => {
+  const b = activeBiz.value
+  if (!b || !b.positions?.length) return positions.value
+  return positions.value.filter((p) => b.positions.includes(p.id))
+})
+
+function levelText(v) {
+  return { basic: '基础面', standard: '标准面', pressure: '压力面' }[v] || v || '标准面'
+}
+
+function pickBiz(b) {
+  app.setCfg({ bizLine: b.id })
+  if (b.defaultLevel) app.setCfg({ level: b.defaultLevel })
+  if (b.defaultCount) app.setCfg({ count: b.defaultCount })
+  const allowed = b.positions || []
+  if (allowed.length && !allowed.includes(cfg.value.pos)) {
+    app.setCfg({ pos: allowed[0] })
+  }
+}
 
 const topCaliber = computed(() => {
   if (!pos.value) return ''
@@ -305,7 +349,9 @@ function go() {
     positionId: cfg.value.pos,
     level: cfg.value.level,
     count: cfg.value.count,
-    mode: cfg.value.mode
+    mode: cfg.value.mode,
+    bizLine: cfg.value.bizLine,
+    source: 'manual'
   })
 }
 
@@ -317,7 +363,9 @@ function startRecommended() {
     level: cfg.value.level,
     count: r.questionIds.length,
     mode: cfg.value.mode,
-    questionIds: r.questionIds
+    questionIds: r.questionIds,
+    bizLine: cfg.value.bizLine,
+    source: 'resume'
   })
 }
 
@@ -335,6 +383,24 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* 业务线选择 */
+.bl-hint { color: var(--muted); font-size: 12.5px; line-height: 1.7; margin: -6px 0 14px; }
+.biz-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.biz-card {
+  display: grid; gap: 3px; text-align: left; padding: 14px;
+  background: #fff; border: 1.5px solid var(--line); border-radius: 12px;
+  cursor: pointer; transition: .15s; position: relative;
+}
+.biz-card:hover { border-color: var(--bc); transform: translateY(-1px); }
+.biz-card.on { border-color: var(--bc); background: color-mix(in srgb, var(--bc) 6%, #fff); box-shadow: 0 4px 14px rgba(20,40,80,.08); }
+.biz-tag { font-size: 10px; letter-spacing: .1em; color: var(--bc); font-weight: 700; }
+.biz-card b { font-size: 15px; color: var(--ink); }
+.biz-card i { font-style: normal; font-size: 12px; color: var(--muted); }
+.biz-card em { font-style: normal; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.biz-desc { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+.biz-desc span { color: var(--bc, var(--primary)); font-weight: 600; }
+@media (max-width: 720px) { .biz-grid { grid-template-columns: 1fr; } }
+
 /* 岗位从 3 个扩到 10 个后，竖排太长，改成两列网格 */
 .opt-grid {
   display: grid;

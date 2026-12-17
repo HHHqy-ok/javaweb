@@ -1,32 +1,5 @@
-[INFO] Scanning for projects...
-[INFO] 
-[INFO] --------------------< com.mocklens:mocklens-server >--------------------
-[INFO] Building mocklens-server 1.0.0
-[INFO]   from pom.xml
-[INFO] --------------------------------[ jar ]---------------------------------
-[INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ mocklens-server ---
-[INFO] Copying 1 resource from src\main\resources to target\classes
-[INFO] Copying 22 resources from src\main\resources to target\classes
-[INFO] 
-[INFO] --- compiler:3.11.0:compile (default-compile) @ mocklens-server ---
-[INFO] Nothing to compile - all classes are up to date
-[INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ mocklens-server ---
-[INFO] Copying 1 resource from src\test\resources to target\test-classes
-[INFO] 
-[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ mocklens-server ---
-[INFO] Nothing to compile - all classes are up to date
-[INFO] 
-[INFO] --- surefire:3.1.2:test (default-test) @ mocklens-server ---
-[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
-[INFO] 
-[INFO] -------------------------------------------------------
-[INFO]  T E S T S
-[INFO] -------------------------------------------------------
-[INFO] Running com.mocklens.ApiIntegrationTest
-11:23:37.829 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.mocklens.ApiIntegrationTest]: ApiIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-11:23:37.929 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.mocklens.MockLensApplication for test class com.mocklens.ApiIntegrationTest
+16:10:08.352 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.mocklens.ApiIntegrationTest]: ApiIntegrationTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+16:10:08.473 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.mocklens.MockLensApplication for test class com.mocklens.ApiIntegrationTest
 
   .   ____          _            __ _ _
  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
@@ -36,74 +9,19 @@
  =========|_|==============|___/=/_/_/_/
  :: Spring Boot ::                (v3.2.5)
 
-2026-12-15T11:23:38.339+08:00  INFO 25472 --- [           main] com.mocklens.ApiIntegrationTest          : Starting ApiIntegrationTest using Java 17.0.12 with PID 25472 (started by 张家豪 in F:\javaweb\AI模拟面试\源码\backend)
-2026-12-15T11:23:38.340+08:00  INFO 25472 --- [           main] com.mocklens.ApiIntegrationTest          : No active profile set, falling back to 1 default profile: "default"
-2026-12-15T11:23:39.448+08:00  INFO 25472 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-2026-12-15T11:23:39.508+08:00  INFO 25472 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 50 ms. Found 4 JPA repository interfaces.
-2026-12-15T11:23:40.279+08:00  INFO 25472 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
-2026-12-15T11:23:40.344+08:00  INFO 25472 --- [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.4.4.Final
-2026-12-15T11:23:40.380+08:00  INFO 25472 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
-2026-12-15T11:23:40.606+08:00  INFO 25472 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
-2026-12-15T11:23:40.625+08:00  INFO 25472 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
-2026-12-15T11:23:40.761+08:00  INFO 25472 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:mocklens-test user=SA
-2026-12-15T11:23:40.762+08:00  INFO 25472 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
-2026-12-15T11:23:41.446+08:00  INFO 25472 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2026-12-15T11:23:41.479+08:00  INFO 25472 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
-2026-12-15T11:23:42.347+08:00  INFO 25472 --- [           main] com.mocklens.kb.KnowledgeBaseService     : 知识库已加载：10 个岗位 / 172 道题 / 172 个知识单元
-2026-12-15T11:23:42.347+08:00  INFO 25472 --- [           main] com.mocklens.llm.LlmSettings             : 面试官话术：未配置 Key，全部走本地规则话术
-2026-12-15T11:23:43.042+08:00  INFO 25472 --- [           main] o.s.b.a.w.s.WelcomePageHandlerMapping    : Adding welcome page: class path resource [static/index.html]
-2026-12-15T11:23:43.804+08:00  INFO 25472 --- [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
-2026-12-15T11:23:43.805+08:00  INFO 25472 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
-2026-12-15T11:23:43.811+08:00  INFO 25472 --- [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint(s) beneath base path '/actuator'
-2026-12-15T11:23:43.814+08:00  INFO 25472 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 9 ms
-2026-12-15T11:23:43.902+08:00  INFO 25472 --- [           main] com.mocklens.ApiIntegrationTest          : Started ApiIntegrationTest in 5.836 seconds (process running for 6.693)
-[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.822 s -- in com.mocklens.ApiIntegrationTest
-[INFO] Running com.mocklens.llm.LlmInterviewerTest
-2026-12-15T11:23:45.523+08:00  WARN 25472 --- [           main] com.mocklens.llm.LlmInterviewer          : 面试官话术不可用，退回规则话术（0ms）：{"say":""}
-2026-12-15T11:23:45.524+08:00  WARN 25472 --- [           main] com.mocklens.llm.LlmInterviewer          : 面试官话术不可用，退回规则话术（0ms）：{"say":"「」"}
-2026-12-15T11:23:45.525+08:00  WARN 25472 --- [           main] com.mocklens.llm.LlmInterviewer          : 面试官话术不可用，退回规则话术（0ms）：好的，我明白了，这位候选人回答得不错。
-2026-12-15T11:23:45.532+08:00  WARN 25472 --- [           main] com.mocklens.llm.LlmInterviewer          : 调用模型失败，退回规则话术（0ms）：java.lang.IllegalStateException: 模型接口返回 401：invalid api key
-[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.mocklens.llm.LlmInterviewerTest
-[INFO] Running com.mocklens.llm.OpenAiCompatClientTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.mocklens.llm.OpenAiCompatClientTest
-[INFO] Running com.mocklens.ScoringEngineTest
-2026-12-15T11:23:45.540+08:00  INFO 25472 --- [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.mocklens.ScoringEngineTest]: ScoringEngineTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
-2026-12-15T11:23:45.541+08:00  INFO 25472 --- [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.mocklens.MockLensApplication for test class com.mocklens.ScoringEngineTest
-
-  .   ____          _            __ _ _
- /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
-( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
- \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
-  '  |____| .__|_| |_|_| |_\__, | / / / /
- =========|_|==============|___/=/_/_/_/
- :: Spring Boot ::                (v3.2.5)
-
-2026-12-15T11:23:45.575+08:00  INFO 25472 --- [           main] com.mocklens.ScoringEngineTest           : Starting ScoringEngineTest using Java 17.0.12 with PID 25472 (started by 张家豪 in F:\javaweb\AI模拟面试\源码\backend)
-2026-12-15T11:23:45.575+08:00  INFO 25472 --- [           main] com.mocklens.ScoringEngineTest           : No active profile set, falling back to 1 default profile: "default"
-2026-12-15T11:23:45.788+08:00  INFO 25472 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-2026-12-15T11:23:45.796+08:00  INFO 25472 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 8 ms. Found 4 JPA repository interfaces.
-2026-12-15T11:23:45.884+08:00  INFO 25472 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
-2026-12-15T11:23:45.887+08:00  INFO 25472 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
-2026-12-15T11:23:45.890+08:00  INFO 25472 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
-2026-12-15T11:23:45.890+08:00  INFO 25472 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Starting...
-2026-12-15T11:23:45.891+08:00  INFO 25472 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-2 - Added connection conn10: url=jdbc:h2:mem:mocklens-test user=SA
-2026-12-15T11:23:45.891+08:00  INFO 25472 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Start completed.
-2026-12-15T11:23:45.970+08:00  INFO 25472 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2026-12-15T11:23:45.977+08:00  INFO 25472 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
-2026-12-15T11:23:46.115+08:00  INFO 25472 --- [           main] com.mocklens.kb.KnowledgeBaseService     : 知识库已加载：10 个岗位 / 172 道题 / 172 个知识单元
-2026-12-15T11:23:46.119+08:00  INFO 25472 --- [           main] com.mocklens.llm.LlmSettings             : 面试官话术：未配置 Key，全部走本地规则话术
-2026-12-15T11:23:46.211+08:00  INFO 25472 --- [           main] o.s.b.a.w.s.WelcomePageHandlerMapping    : Adding welcome page: class path resource [static/index.html]
-2026-12-15T11:23:46.430+08:00  INFO 25472 --- [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint(s) beneath base path '/actuator'
-2026-12-15T11:23:46.454+08:00  INFO 25472 --- [           main] com.mocklens.ScoringEngineTest           : Started ScoringEngineTest in 0.909 seconds (process running for 9.245)
-[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.014 s -- in com.mocklens.ScoringEngineTest
-[INFO] 
-[INFO] Results:
-[INFO] 
-[INFO] Tests run: 38, Failures: 0, Errors: 0, Skipped: 0
-[INFO] 
-[INFO] ------------------------------------------------------------------------
-[INFO] BUILD SUCCESS
-[INFO] ------------------------------------------------------------------------
-[INFO] Total time:  11.611 s
-[INFO] Finished at: 2026-12-15T11:23:47+08:00
-[INFO] ------------------------------------------------------------------------
+2026-12-17T16:10:08.928+08:00  INFO 10224 --- [           main] com.mocklens.ApiIntegrationTest          : Starting ApiIntegrationTest using Java 17.0.12 with PID 10224 (started by 张家豪 in F:\javaweb\AI模拟面试\源码\backend)
+2026-12-17T16:10:08.929+08:00  INFO 10224 --- [           main] com.mocklens.ApiIntegrationTest          : No active profile set, falling back to 1 default profile: "default"
+2026-12-17T16:10:10.103+08:00  INFO 10224 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-17T16:10:10.179+08:00  INFO 10224 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 65 ms. Found 4 JPA repository interfaces.
+2026-12-17T16:10:10.976+08:00  INFO 10224 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-17T16:10:11.049+08:00  INFO 10224 --- [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.4.4.Final
+2026-12-17T16:10:11.094+08:00  INFO 10224 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-17T16:10:11.335+08:00  INFO 10224 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-17T16:10:11.353+08:00  INFO 10224 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-17T16:10:11.497+08:00  INFO 10224 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:mocklens-test user=SA
+2026-12-17T16:10:11.498+08:00  INFO 10224 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-17T16:10:12.199+08:00  INFO 10224 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-17T16:10:12.229+08:00  INFO 10224 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-17T16:10:13.221+08:00  INFO 10224 --- [           main] com.mocklens.kb.KnowledgeBaseService     : 知识库已加载：10 个岗位 / 172 道题 / 172 个知识单元
+2026-12-17T16:10:13.233+08:00  INFO 10224 --- [           main] com.mocklens.llm.LlmSettings             : 面试官话术：未配置 Key，全部走本地规则话术
+2026-12-17T16:10:13.932+08:00  INFO 10224 --- [           main] o.s.b.a.w.s.WelcomePageHandlerMapping    : Adding welcome page: class path resource [static/index.html]

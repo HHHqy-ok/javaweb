@@ -6,9 +6,9 @@ const CFG_KEY = 'mocklens.cfg'
 function readCfg() {
   try {
     const raw = localStorage.getItem(CFG_KEY)
-    if (raw) return { pos: 'be', level: 'standard', count: 6, mode: 'text', ...JSON.parse(raw) }
+    if (raw) return { pos: 'be', level: 'standard', count: 6, mode: 'text', bizLine: 'personal', ...JSON.parse(raw) }
   } catch { /* 忽略脏数据 */ }
-  return { pos: 'be', level: 'standard', count: 6, mode: 'text' }
+  return { pos: 'be', level: 'standard', count: 6, mode: 'text', bizLine: 'personal' }
 }
 
 export const useAppStore = defineStore('app', {
@@ -32,6 +32,7 @@ export const useAppStore = defineStore('app', {
       return Object.keys(c).map((k) => ({ key: k, ...c[k] }))
     },
     positions: (s) => s.meta?.positions || [],
+    bizLines: (s) => s.meta?.bizLines || [],
     stats: (s) => s.meta?.stats || { positions: 0, questions: 0, units: 0 },
     position: (s) => s.positions.find((p) => p.id === s.cfg.pos) || s.positions[0] || null
   },

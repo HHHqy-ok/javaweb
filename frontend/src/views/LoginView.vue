@@ -87,8 +87,31 @@
 
         <div v-if="mode === 'login'" class="demo">
           <span>演示账号</span>
-          <button type="button" @click="fillDemo">demo / 123456</button>
+          <button type="button" @click="fillDemo">学员 demo / 123456</button>
+          <button type="button" @click="fillAdmin">管理员 admin / Admin@123456</button>
           <i>点一下自动填入</i>
+        </div>
+
+        <div v-if="mode === 'register'" class="reg-extra">
+          <label class="field">
+            <span>业务线</span>
+            <select v-model="form.bizLine">
+              <option value="personal">个人练习</option>
+              <option value="campus">校园实训</option>
+              <option value="enterprise">企业招聘</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>账号类型</span>
+            <select v-model="form.role">
+              <option value="student">学员（仅本人数据）</option>
+              <option value="admin">管理员（需邀请码）</option>
+            </select>
+          </label>
+          <label v-if="form.role === 'admin'" class="field">
+            <span>管理员邀请码</span>
+            <input v-model.trim="form.adminCode" placeholder="演示码：MOCKLENS-ADMIN-2026" />
+          </label>
         </div>
 
         <p class="foot">
@@ -120,7 +143,7 @@ const mode = ref('login')
 const busy = ref(false)
 const show = ref(false)
 const error = ref('')
-const form = reactive({ username: '', nickname: '', password: '' })
+const form = reactive({ username: '', nickname: '', password: '', role: 'student', bizLine: 'personal', adminCode: '' })
 
 function switchMode(next) {
   if (busy.value) return
@@ -132,6 +155,13 @@ function fillDemo() {
   mode.value = 'login'
   form.username = 'demo'
   form.password = '123456'
+  error.value = ''
+}
+
+function fillAdmin() {
+  mode.value = 'login'
+  form.username = 'admin'
+  form.password = 'Admin@123456'
   error.value = ''
 }
 
@@ -154,7 +184,9 @@ async function submit() {
   error.value = ''
   try {
     if (mode.value === 'login') await auth.login(form.username, form.password)
-    else await auth.register(form.username, form.nickname, form.password)
+    else await auth.register(form.username, form.nickname, form.password, {
+      role: form.role, bizLine: form.bizLine, adminCode: form.adminCode
+    })
     const back = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.replace(back.startsWith('/') ? back : '/')
   } catch (e) {
@@ -455,6 +487,25 @@ async function submit() {
   margin-left: auto;
   font-style: normal;
   color: #A6B2C2;
+}
+.demo { flex-wrap: wrap; }
+.reg-extra {
+  margin-top: 4px;
+  display: grid;
+  gap: 12px;
+}
+.reg-extra select {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+}
+.reg-extra select:focus {
+  border-color: var(--primary);
 }
 
 .foot {

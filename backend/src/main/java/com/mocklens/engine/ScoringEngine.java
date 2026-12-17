@@ -201,14 +201,27 @@ public class ScoringEngine {
      * 不再用「你提到「X」，」——X 是关键词表第一个命中项，经常是"问题""一个"这种废话。
      */
     public String followUpText(Kb.Question q, String type, Analysis a, String answer) {
+        return followUpText(q, type, a, answer, null);
+    }
+
+    /**
+     * 岗位化规则话术：模型不可用时，追问也要体现岗位风格。
+     * 从 caliber.comm 里取出这一岗位"追问常往哪压"的一句，作为前缀；
+     * 该句本身就是给人看的追问风格描述，读出来自然，不暴露内部维度词。
+     */
+    public String followUpText(Kb.Question q, String type, Analysis a, String answer, Kb.Position pos) {
         String body = q.fq() == null ? "" : q.fq().of(type);
         if (body == null || body.isBlank()) body = "能再具体一点吗？";
         body = trimClaim(body, answer);
 
+        // 只有答得比较实（进入 deep/edge 压测）时才加岗位前缀，避免空泛回答被套话淹没
+        String style = posStyle(pos, type, a);
+        if (!style.isBlank()) body = style + body;
+
         String miss = worstMiss(a);
         boolean solid = a != null && a.cov() >= 0.55 && a.len() >= 80;
 
-        if (solid && miss.isBlank()) return "这些你都讲到了，我再往下压一层：" + body;
+        if (solid && miss.isBlank()) return "这些你都讲到了，" + (style.isBlank() ? "我再往下压一层：" : "") + body;
         if (solid) {
             String quote = clip(a.quote(), 24);
             String lead = quote.isBlank() ? "有一点想跟你确认：" : "「" + quote + "」我记下了。不过";
@@ -217,6 +230,23 @@ public class ScoringEngine {
         if (miss.isBlank()) return body;
         if (a.len() < 40) return "先别急，没听到「" + miss + "」。" + body;
         return "没听到「" + miss + "」。" + body;
+    }
+
+    /** 从岗位 caliber.comm 生成追问前缀。只取画像里"追问"那一句的精简版，保持短、口语。 */
+    private String posStyle(Kb.Position pos, String type, Analysis a) {
+        if (pos == null || pos.caliber() == null) return "";
+        boolean deep = "deep".equals(type) || "edge".equals(type);
+        if (!deep || a == null || a.cov() < 0.4) return "";
+        String comm = pos.caliber().get("comm");
+        if (comm == null || comm.isBlank()) return "";
+        // caliber.comm 形如「追问常向下压一层（数据量 ×100、被攻击、线上出事），看你有没有第二层答案。」
+        // 取括号内最具象的一段作为追问方向，长度受限，避免整段念出来。
+        int a1 = comm.indexOf('（'), b1 = comm.indexOf('）');
+        String hint = (a1 >= 0 && b1 > a1) ? comm.substring(a1 + 1, b1) : comm;
+        hint = hint.replace("看你有没有第二层答案", "").replace("，看你", "")
+                   .replace("追问常向下压一层", "").trim();
+        if (hint.length() < 4 || hint.length() > 40) return "";
+        return "顺着这个岗的追问习惯，往「" + hint + "」上再压一层：";
     }
 
     /**

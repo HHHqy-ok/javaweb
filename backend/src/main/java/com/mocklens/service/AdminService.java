@@ -1,0 +1,222 @@
+package com.mocklens.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mocklens.common.ApiException;
+import com.mocklens.domain.SessionEntity;
+import com.mocklens.domain.UserEntity;
+import com.mocklens.kb.Kb;
+import com.mocklens.kb.KnowledgeBaseService;
+import com.mocklens.repo.SessionRepository;
+import com.mocklens.repo.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+
+/**
+ * 管理员视角的跨学员汇总。
+ * <p>
+ * 与 StatsService 的口径完全一致：只读复用已固化的 total / dimsJson / reportJson，
+ * 不重新算分、不改评分规则。普通用户在控制器层就被拒绝，这里也做二次校验兜底。
+ */
+@Service
+public class AdminService {
+
+    private static final String[] DIM_KEYS = {"tech", "depth", "logic", "expr", "comm", "match"};
+
+    private final SessionRepository sessions;
+    private final UserRepository users;
+    private final KnowledgeBaseService kb;
+    private final ObjectMapper mapper;
+
+    public AdminService(SessionRepository sessions, UserRepository users,
+                        KnowledgeBaseService kb, ObjectMapper mapper) {
+        this.sessions = sessions;
+        this.users = users;
+        this.kb = kb;
+        this.mapper = mapper;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> overview(UserEntity caller, String bizFilter) {
+        requireAdmin(caller);
+        List<UserEntity> allUsers = users.findAll();
+        List<SessionEntity> all = sessions.findAllByOrderByStartedAtDesc();
+        List<SessionEntity> finished = all.stream()
+                .filter(s -> "FINISHED".equals(s.getStatus()))
+                .filter(s -> bizFilter == null || bizFilter.isBlank() || bizFilter.equals("all")
+                        || bizFilter.equals(nz(s.getBizLine())))
+                .toList();
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("scope", bizFilter == null || bizFilter.isBlank() ? "all" : bizFilter);
+        out.put("userCount", allUsers.size());
+        out.put("adminCount", allUsers.stream().filter(u -> "admin".equals(u.getRole())).count());
+        out.put("sessionCount", all.size());
+        out.put("finishedCount", finished.size());
+        out.put("runningCount", all.size() - finished.size());
+        out.put("bizDist", bizDist(all));
+        out.put("posDist", posDist(finished));
+        out.put("sourceDist", sourceDist(finished));
+        out.put("avgTotal", avgTotal(finished));
+        out.put("gradeDist", gradeDist(finished));
+        out.put("avgDims", avgDims(finished));
+        out.put("topLearners", topLearners(finished, allUsers));
+        out.put("activeDays", activeDays(finished));
+        out.put("recent7", finished.stream()
+                .filter(s -> s.getEndedAt() != null
+                        && s.getEndedAt() >= System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000)
+                .count());
+        out.put("bizLines", kb.bizLines());
+        out.put("generatedAt", System.currentTimeMillis());
+        return out;
+    }
+
+    /** 明细：管理员可按业务线查看已完成的场次，字段与训练档案一致，便于现场对账。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> sessions(UserEntity caller, String bizFilter, int limit) {
+        requireAdmin(caller);
+        int n = Math.max(1, Math.min(100, limit));
+        List<SessionEntity> rows = sessions.findAllByOrderByStartedAtDesc().stream()
+                .filter(s -> "FINISHED".equals(s.getStatus()))
+                .filter(s -> bizFilter == null || bizFilter.isBlank() || bizFilter.equals("all")
+                        || bizFilter.equals(nz(s.getBizLine())))
+                .limit(n).toList();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (SessionEntity s : rows) {
+            String nick = users.findById(s.getOwnerId())
+                    .map(UserEntity::getNickname).orElse("已注销");
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", s.getId());
+            m.put("owner", s.getOwnerId());
+            m.put("nickname", nick);
+            m.put("positionId", s.getPositionId());
+            m.put("positionName", posName(s.getPositionId()));
+            m.put("bizLine", nz(s.getBizLine()));
+            m.put("source", nz(s.getSource()));
+            m.put("level", s.getLevel());
+            m.put("total", s.getTotal());
+            m.put("grade", s.getGrade());
+            m.put("endedAt", s.getEndedAt());
+            items.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("items", items);
+        out.put("total", items.size());
+        return out;
+    }
+
+    private void requireAdmin(UserEntity u) {
+        if (u == null || !"admin".equals(u.getRole())) {
+            throw ApiException.forbidden("仅管理员可查看跨学员汇总");
+        }
+    }
+
+    private Map<String, Integer> bizDist(List<SessionEntity> rows) {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        for (Kb.BizLine b : kb.bizLines()) m.put(b.id(), 0);
+        for (SessionEntity s : rows) {
+            String k = nz(s.getBizLine());
+            m.merge(k, 1, Integer::sum);
+        }
+        return m;
+    }
+
+    private Map<String, Integer> posDist(List<SessionEntity> rows) {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        for (SessionEntity s : rows) {
+            String k = posName(s.getPositionId());
+            m.merge(k, 1, Integer::sum);
+        }
+        return sortDesc(m);
+    }
+
+    private Map<String, Integer> sourceDist(List<SessionEntity> rows) {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        for (SessionEntity s : rows) m.merge(nz(s.getSource()), 1, Integer::sum);
+        return sortDesc(m);
+    }
+
+    private Map<String, Integer> gradeDist(List<SessionEntity> rows) {
+        Map<String, Integer> m = new LinkedHashMap<>();
+        for (SessionEntity s : rows) if (s.getGrade() != null) m.merge(s.getGrade(), 1, Integer::sum);
+        return m;
+    }
+
+    private int avgTotal(List<SessionEntity> rows) {
+        if (rows.isEmpty()) return 0;
+        long sum = 0; int n = 0;
+        for (SessionEntity s : rows) if (s.getTotal() != null) { sum += s.getTotal(); n++; }
+        return n == 0 ? 0 : (int) Math.round((double) sum / n);
+    }
+
+    private Map<String, Integer> avgDims(List<SessionEntity> rows) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (String key : DIM_KEYS) {
+            long sum = 0; int n = 0;
+            for (SessionEntity s : rows) {
+                Integer v = dim(s, key);
+                if (v != null) { sum += v; n++; }
+            }
+            out.put(key, n == 0 ? 0 : (int) Math.round((double) sum / n));
+        }
+        return out;
+    }
+
+    private List<Map<String, Object>> topLearners(List<SessionEntity> rows, List<UserEntity> allUsers) {
+        Map<String, List<SessionEntity>> byOwner = new LinkedHashMap<>();
+        for (SessionEntity s : rows) byOwner.computeIfAbsent(s.getOwnerId(), k -> new ArrayList<>()).add(s);
+        record Row(String owner, String nick, int count, int avg) {}
+        List<Row> ranked = new ArrayList<>();
+        for (Map.Entry<String, List<SessionEntity>> e : byOwner.entrySet()) {
+            String nick = allUsers.stream().filter(u -> u.getId().equals(e.getKey()))
+                    .map(UserEntity::getNickname).findFirst().orElse("已注销");
+            int sum = 0, n = 0;
+            for (SessionEntity s : e.getValue()) if (s.getTotal() != null) { sum += s.getTotal(); n++; }
+            ranked.add(new Row(e.getKey(), nick, e.getValue().size(), n == 0 ? 0 : (int) Math.round((double) sum / n)));
+        }
+        ranked.sort(Comparator.comparingInt(Row::count).reversed().thenComparing(Comparator.comparingInt(Row::avg).reversed()));
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Row r : ranked.subList(0, Math.min(8, ranked.size()))) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("owner", r.owner()); m.put("nickname", r.nick());
+            m.put("count", r.count()); m.put("avg", r.avg());
+            out.add(m);
+        }
+        return out;
+    }
+
+    private long activeDays(List<SessionEntity> rows) {
+        Set<String> days = new HashSet<>();
+        for (SessionEntity s : rows) {
+            long t = s.getEndedAt() == null ? s.getStartedAt() : s.getEndedAt();
+            days.add(new java.text.SimpleDateFormat("yyyy-MM-dd")
+                    .format(new java.util.Date(t)));
+        }
+        return days.size();
+    }
+
+    private Integer dim(SessionEntity s, String key) {
+        if (s.getDimsJson() == null || s.getDimsJson().isBlank()) return null;
+        try {
+            JsonNode n = mapper.readTree(s.getDimsJson());
+            JsonNode v = n.get(key);
+            return v == null ? null : v.asInt();
+        } catch (Exception e) { return null; }
+    }
+
+    private String posName(String id) {
+        return kb.position(id).map(Kb.Position::name).orElse(id == null ? "未知" : id);
+    }
+
+    private String nz(String s) { return s == null || s.isBlank() ? "unknown" : s; }
+
+    private Map<String, Integer> sortDesc(Map<String, Integer> m) {
+        List<Map.Entry<String, Integer>> list = new ArrayList<>(m.entrySet());
+        list.sort(Map.Entry.<String, Integer>comparingByValue().reversed());
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> e : list) out.put(e.getKey(), e.getValue());
+        return out;
+    }
+}

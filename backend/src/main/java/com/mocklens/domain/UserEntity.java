@@ -23,6 +23,18 @@ public class UserEntity {
     @Column(nullable = false, length = 32)
     private String nickname;
 
+    /**
+     * 角色：student（默认，仅本人数据）/ admin（可跨学员查看汇总、管理业务线）。
+     * 不加 not null：老版本数据库升级加列时，已有行填不了非空值会导致启动失败；
+     * 历史行的 null 由 userView / 鉴权处统一兜底为 student，seed 时也会补齐。
+     */
+    @Column(length = 16)
+    private String role = "student";
+
+    /** 所属/关注的业务线 id（campus / enterprise / personal），可为空。 */
+    @Column(length = 24)
+    private String bizLine;
+
     @Column(nullable = false, length = 64)
     private String salt;
 
@@ -40,6 +52,10 @@ public class UserEntity {
     public void setUsername(String username) { this.username = username; }
     public String getNickname() { return nickname; }
     public void setNickname(String nickname) { this.nickname = nickname; }
+    public String getRole() { return role; }
+    public void setRole(String role) { this.role = role; }
+    public String getBizLine() { return bizLine; }
+    public void setBizLine(String bizLine) { this.bizLine = bizLine; }
     public String getSalt() { return salt; }
     public void setSalt(String salt) { this.salt = salt; }
     public String getPasswordHash() { return passwordHash; }

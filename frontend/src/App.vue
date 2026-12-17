@@ -11,7 +11,9 @@
         <router-link to="/history" :class="{ on: route.name === 'history' }">训练档案</router-link>
         <router-link to="/stats" :class="{ on: route.name === 'stats' }">能力成长</router-link>
         <router-link to="/about" :class="{ on: route.name === 'about' }">方法与边界</router-link>
+        <router-link to="/quality" :class="{ on: route.name === 'quality' }">测试看板</router-link>
         <router-link to="/review" :class="{ on: route.name === 'review' }">评审与过程</router-link>
+        <router-link v-if="auth.isAdmin" to="/admin" :class="{ on: route.name === 'admin' }">管理后台</router-link>
       </nav>
       <span class="status-chip" :class="statusCls" :title="statusTip"><i />{{ statusText }}</span>
       <div class="userbox">

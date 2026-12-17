@@ -39,7 +39,18 @@ public class LlmInterviewer {
     public record Ctx(String posName, String level, String question, String answer,
                       List<String> hits, List<String> missing,
                       int round, String type, String lastFollowup,
-                      List<String> history) {}
+                      List<String> history,
+                      String posFocus, String topDim) {
+
+        /** 兼容旧的 10 参数调用（未注入岗位画像时，模型退化为通用追问）。 */
+        public Ctx(String posName, String level, String question, String answer,
+                   List<String> hits, List<String> missing,
+                   int round, String type, String lastFollowup,
+                   List<String> history) {
+            this(posName, level, question, answer, hits, missing,
+                    round, type, lastFollowup, history, null, null);
+        }
+    }
 
     private final LlmClient client;
     private final ObjectMapper mapper;
@@ -132,7 +143,7 @@ public class LlmInterviewer {
                 【明显绕开没说的】%s
 
                 【你心里想往哪走（别把这句念出来，它只是倾向）】%s
-
+                %s
                 把上面这些消化掉，用你自己的话说出来。
                 """.formatted(
                 nz(c.posName()),
@@ -144,8 +155,26 @@ public class LlmInterviewer {
                 thinNotice(c.answer()),
                 join(c.hits()),
                 join(c.missing()),
-                typeText(c.type())
+                typeText(c.type()),
+                posCaliberNotice(c)
         );
+    }
+
+    /**
+     * 岗位化追问：把这个岗位"该往哪压"的口径告诉模型。
+     * 关键是把 caliber 当作追问方向，而不是评分术语——不允许模型把这段念出来。
+     */
+    private static String posCaliberNotice(Ctx c) {
+        StringBuilder sb = new StringBuilder();
+        if (c.posFocus() != null && !c.posFocus().isBlank()) {
+            sb.append("\n【这个岗位的追问风格】").append(clip(c.posFocus(), 200))
+              .append("\n追问时贴合这个风格，但不要复述这些话，也不要说出「风格」「口径」这类词。\n");
+        }
+        if (c.topDim() != null && !c.topDim().isBlank()) {
+            sb.append("【本场最看重的能力】").append(c.topDim())
+              .append("。往下压的时候优先压这个方向，但别直接说这个维度名。\n");
+        }
+        return sb.toString();
     }
 
     /**

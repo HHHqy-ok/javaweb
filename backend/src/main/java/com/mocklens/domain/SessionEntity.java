@@ -33,6 +33,14 @@ public class SessionEntity {
     @Column(length = 10)
     private String mode;
 
+    /** 业务线：campus（校园实训）/ enterprise（企业招聘）/ personal（个人练习）。旧数据为空时按 personal 处理。 */
+    @Column(length = 24)
+    private String bizLine;
+
+    /** 本次面试的题目来源：manual（选岗）/ resume（简历推荐）/ weak（弱项专练）/ bank（题库指定） */
+    @Column(length = 16)
+    private String source;
+
     private int questionCount;
 
     /** 本场题目顺序，逗号分隔的题目 ID */
@@ -83,6 +91,10 @@ public class SessionEntity {
     public void setLevel(String level) { this.level = level; }
     public String getMode() { return mode; }
     public void setMode(String mode) { this.mode = mode; }
+    public String getBizLine() { return bizLine; }
+    public void setBizLine(String bizLine) { this.bizLine = bizLine; }
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
     public int getQuestionCount() { return questionCount; }
     public void setQuestionCount(int questionCount) { this.questionCount = questionCount; }
     public String getQuestionIds() { return questionIds; }

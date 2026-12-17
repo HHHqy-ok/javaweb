@@ -15,7 +15,9 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     loggedIn: (s) => !!s.token && !!s.user,
     name: (s) => s.user?.nickname || s.user?.username || '',
-    initial: (s) => (s.user?.nickname || s.user?.username || '?').slice(0, 1).toUpperCase()
+    initial: (s) => (s.user?.nickname || s.user?.username || '?').slice(0, 1).toUpperCase(),
+    isAdmin: (s) => s.user?.role === 'admin',
+    bizLine: (s) => s.user?.bizLine || 'personal'
   },
 
   actions: {
@@ -42,8 +44,8 @@ export const useAuthStore = defineStore('auth', {
       return r.user
     },
 
-    async register(username, nickname, password) {
-      const r = await api.register({ username, nickname, password })
+    async register(username, nickname, password, extra = {}) {
+      const r = await api.register({ username, nickname, password, ...extra })
       this.apply(r)
       return r.user
     },

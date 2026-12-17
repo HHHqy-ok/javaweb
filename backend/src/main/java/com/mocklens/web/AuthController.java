@@ -27,14 +27,16 @@ public class AuthController {
         this.auth = auth;
     }
 
-    public record RegisterReq(String username, String nickname, String password) {}
+    public record RegisterReq(String username, String nickname, String password,
+                              String role, String bizLine, String adminCode) {}
 
     public record LoginReq(String username, String password) {}
 
     @PostMapping("/register")
     public ResponseEntity<Map<String, Object>> register(@RequestBody RegisterReq req) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(auth.register(req.username(), req.nickname(), req.password()));
+                .body(auth.register(req.username(), req.nickname(), req.password(),
+                        req.role(), req.bizLine(), req.adminCode()));
     }
 
     @PostMapping("/login")

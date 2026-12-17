@@ -1,0 +1,32 @@
+16:01:55.102 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.mocklens.BizRoleTest]: BizRoleTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+16:01:55.205 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.mocklens.MockLensApplication for test class com.mocklens.BizRoleTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2026-12-17T16:01:55.593+08:00  INFO 25964 --- [           main] com.mocklens.BizRoleTest                 : Starting BizRoleTest using Java 17.0.12 with PID 25964 (started by 张家豪 in F:\javaweb\AI模拟面试\源码\backend)
+2026-12-17T16:01:55.597+08:00  INFO 25964 --- [           main] com.mocklens.BizRoleTest                 : No active profile set, falling back to 1 default profile: "default"
+2026-12-17T16:01:56.665+08:00  INFO 25964 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-17T16:01:56.739+08:00  INFO 25964 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 62 ms. Found 4 JPA repository interfaces.
+2026-12-17T16:01:57.527+08:00  INFO 25964 --- [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-17T16:01:57.628+08:00  INFO 25964 --- [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.4.4.Final
+2026-12-17T16:01:57.689+08:00  INFO 25964 --- [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-17T16:01:57.934+08:00  INFO 25964 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-17T16:01:57.954+08:00  INFO 25964 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-17T16:01:58.123+08:00  INFO 25964 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:mocklens-biz-test user=SA
+2026-12-17T16:01:58.124+08:00  INFO 25964 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-17T16:01:58.848+08:00  INFO 25964 --- [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-17T16:01:58.887+08:00  INFO 25964 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-17T16:01:59.760+08:00  INFO 25964 --- [           main] com.mocklens.kb.KnowledgeBaseService     : 知识库已加载：10 个岗位 / 172 道题 / 172 个知识单元
+2026-12-17T16:01:59.769+08:00  INFO 25964 --- [           main] com.mocklens.llm.LlmSettings             : 面试官话术：未配置 Key，全部走本地规则话术
+2026-12-17T16:02:00.342+08:00  INFO 25964 --- [           main] o.s.b.a.w.s.WelcomePageHandlerMapping    : Adding welcome page: class path resource [static/index.html]
+2026-12-17T16:02:01.250+08:00  INFO 25964 --- [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-17T16:02:01.250+08:00  INFO 25964 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-17T16:02:01.259+08:00  INFO 25964 --- [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint(s) beneath base path '/actuator'
+2026-12-17T16:02:01.276+08:00  INFO 25964 --- [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 26 ms
+2026-12-17T16:02:01.377+08:00  INFO 25964 --- [           main] com.mocklens.BizRoleTest                 : Started BizRoleTest in 6.033 seconds (process running for 6.882)

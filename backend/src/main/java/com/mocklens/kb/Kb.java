@@ -20,6 +20,14 @@ public class Kb {
 
     public record Cat(String name, String color) {}
 
+    /**
+     * 业务线：同一套引擎服务不同使用场景。
+     * positions 为可用的岗位白名单，defaultLevel/defaultCount 是该线的推荐默认值。
+     */
+    public record BizLine(String id, String name, String tag, String color, String icon,
+                          String desc, List<String> positions, String defaultLevel,
+                          Integer defaultCount, String scene, String kpi) {}
+
     /** group 用于首页分组：技术研发 / 数据 · 产品 · 设计 / 运营 · 市场 · 职能 */
     public record Position(
             String id, String name,
@@ -78,5 +86,10 @@ public class Kb {
                        List<LinkedQuestion> linkedQuestions) {}
 
     public record Data(Meta meta, List<Dim> dims, Map<String, Cat> cats,
-                       List<Position> positions, List<Question> questions, List<Unit> units) {}
+                       List<Position> positions, List<Question> questions, List<Unit> units,
+                       List<BizLine> bizLines) {
+        public List<BizLine> bizLinesOrEmpty() {
+            return bizLines == null ? List.of() : bizLines;
+        }
+    }
 }

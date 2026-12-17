@@ -1511,6 +1511,14 @@ export const offlineApi = {
   statsTrend: async (limit = 12) => statsTrend(limit),
   statsWeakness: async () => statsWeakness(),
 
+  // 在线体验版没有多用户与服务端汇总，管理员接口给出明确提示而非静默失败
+  adminOverview: async () => {
+    throw fail('在线体验版不含多用户汇总，请使用可运行系统的管理员账号登录', 403)
+  },
+  adminSessions: async () => {
+    throw fail('在线体验版不含多用户汇总，请使用可运行系统的管理员账号登录', 403)
+  },
+
   resumeParse: async (file) => {
     const name = file?.name || 'resume'
     if (/\.docx$/i.test(name)) {

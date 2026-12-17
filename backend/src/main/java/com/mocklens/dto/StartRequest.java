@@ -10,7 +10,9 @@ public record StartRequest(
         String level,
         Integer count,
         String mode,
-        List<String> questionIds
+        List<String> questionIds,
+        String bizLine,
+        String source
 ) {
     public String levelOrDefault() {
         return (level == null || level.isBlank()) ? "standard" : level;
@@ -18,6 +20,14 @@ public record StartRequest(
 
     public String modeOrDefault() {
         return (mode == null || mode.isBlank()) ? "text" : mode;
+    }
+
+    public String bizLineOrDefault() {
+        return (bizLine == null || bizLine.isBlank()) ? "personal" : bizLine;
+    }
+
+    public String sourceOrDefault() {
+        return (source == null || source.isBlank()) ? "manual" : source;
     }
 
     /** 题量：缺省 6，夹在 1–10 之间；指定题目时以实际选中的题数为准。 */
