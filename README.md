@@ -1,196 +1,264 @@
 # 面鉴 MockLens · AI 模拟面试与能力诊断系统
 
-一个前后端分离的模拟面试训练平台：**选岗位 → 逐题作答 → 动态追问 → 六维评分 → 能力报告 → 弱项专练 → 成长档案**。
+一个前后端分离的模拟面试训练平台：选岗位 → 逐题作答 → 动态追问 → 六维评分 → 能力报告 → 弱项专练 → 成长档案。
+评分完全本地化、可复现，每条结论都能指回用户的原始回答。
 
-评分完全本地化、可复现，不依赖任何外部模型服务，每条结论都能指回用户的原始回答。
-
-> 题库规模：**10 个岗位 / 8 类题型 / 172 道题 / 506 种问法**，按招聘市场配比而非均分；同一考点按场次换角度提问。
+> 当前版本：v1.6（10 个岗位、8 类题型、172 道题 **506 种问法**，按招聘市场配比而非均分；同一考点按场次换角度提问，题库里可逐条切换；含账号体系、题库中心、弱项专练、简历解析、档案分页、能力成长、多业务多角色、选岗决策）
 
 ---
 
-## 一、技术栈
+## 一、功能一览
+
+| 模块 | 说明 |
+|---|---|
+| 账号体系 | 注册 / 登录 / 退出，PBKDF2 加盐存密码，令牌 7 天有效，会话按用户隔离 |
+| 岗位与组卷 | 10 个岗位（技术研发 4 · 数据产品设计 3 · 运营市场职能 3），按岗位权重与难度自动组卷；支持指定题目组卷 |
+| 面试间 | 逐题作答、动态追问（浅答追问 / 深答继续 / 偏题拉回）、断点续答、语音输入 |
+| 评分引擎 | 六维打分（专业准确度 / 思考深度 / 逻辑严谨性 / 表达清晰度 / 沟通应变 / 岗位匹配）+ 证据链 |
+| 能力报告 | 总分与等级、六维雷达、原话摘录与缺项、七天改进计划 |
+| 题库中心 | 8 类题型（专业基础 / 项目深挖 / 场景设计 / 危机处理 / 权衡取舍 / 材料审阅 / 行为面 / 开放讨论）按岗位筛选，支持关键词搜索、收藏、勾选成组一键开练 |
+| 弱项专练 | 按本场最低两维自动重新组卷 |
+| 训练档案 | 分页列表、成长曲线、各维均值、最高分，支持删除 |
+| 简历上传 | 上传 docx / txt / md 或粘贴文本，识别技能词，推荐岗位与题目，一键组卷 |
+
+---
+
+## 二、技术栈
 
 **后端**
 
 - Java 17、Spring Boot 3.2.5
 - Spring Web（REST）、Spring Data JPA / Hibernate
-- H2 文件数据库（`MODE=MySQL`，可平滑切换 MySQL）
+- H2 文件数据库（MODE=MySQL，可平滑切换 MySQL）
 - Bean Validation、Spring Boot Actuator
 - 自研拦截器鉴权（Bearer Token）、全局异常处理
-- 可选：OpenAI 兼容大模型接口（豆包 / DeepSeek / 通义 / 本地 vLLM），用于生成面试官话术
 - JUnit 5 + MockMvc + Spring Boot Test
 
 **前端**
 
-- Vue 3（Composition API）、Vite 5
+- Vue 3（Composition API）、Vite
 - Vue Router、Pinia、Axios
-- 原生 CSS 设计系统（无 UI 框架依赖）
+- Canvas 2D 自绘雷达图与趋势图
+- Web Speech API（语音识别）
 
 ---
 
-## 二、目录结构
+## 三、目录结构
 
 ```
-.
-├── backend/                     Spring Boot 后端
-│   ├── pom.xml
-│   └── src/
-│       ├── main/java/com/mocklens/
-│       │   ├── common/          统一异常与全局处理器
-│       │   ├── config/          拦截器鉴权、Web 配置
-│       │   ├── domain/          JPA 实体（用户 / 令牌 / 会话 / 轮次）
-│       │   ├── dto/             请求体
-│       │   ├── engine/          评分引擎（六维打分、追问决策）
-│       │   ├── kb/              知识库加载与问法调度
-│       │   ├── repo/            Spring Data 仓库
-│       │   ├── service/         业务服务（登录 / 面试 / 简历解析）
-│       │   └── web/             REST 控制器
-│       ├── main/resources/
-│       │   ├── application.yml
-│       │   ├── kb/knowledge-base.json    题库（172 题 / 506 问法）
-│       │   └── static/                   前端构建产物（随 jar 一起启动）
-│       └── test/java/com/mocklens/       集成测试
-└── frontend/                    Vue 3 前端
-    ├── package.json
-    ├── vite.config.js
-    └── src/
-        ├── api/                 接口封装（在线 / 离线两套实现）
-        ├── components/          通用组件
-        ├── mock/                离线知识库与本地评分实现
-        ├── router/              路由与登录守卫
-        ├── stores/              Pinia 状态
-        └── views/               页面（登录 / 首页 / 面试间 / 报告 / 题库 / 档案）
+mocklens/
+├── README.md                      本文件
+├── 源码/
+│   ├── backend/                   Spring Boot 后端
+│   │   ├── pom.xml
+│   │   └── src/
+│   │       ├── main/java/com/mocklens/
+│   │       │   ├── common/        统一异常与错误结构
+│   │       │   ├── config/        拦截器、Web 配置
+│   │       │   ├── domain/        实体：User / Token / Session / Turn
+│   │       │   ├── dto/           请求对象
+│   │       │   ├── engine/        评分引擎（纯函数）
+│   │       │   ├── kb/            知识库加载
+│   │       │   ├── repo/          JPA 仓库
+│   │       │   ├── service/       业务：鉴权 / 面试 / 简历解析
+│   │       │   └── web/           REST 控制器
+│   │       ├── main/resources/
+│   │       │   ├── application.yml
+│   │       │   ├── kb/knowledge-base.json   本地知识库
+│   │       │   └── static/                   前端构建产物
+│   │       └── test/java/com/mocklens/
+│   │           ├── ScoringEngineTest.java    评分口径回归
+│   │           └── ApiIntegrationTest.java   接口集成测试
+│   └── frontend/                  Vue 3 前端
+│       ├── package.json
+│       ├── vite.config.js
+│       └── src/
+│           ├── api/               接口层（含浏览器内离线实现）
+│           ├── components/        雷达图、趋势图
+│           ├── mock/              知识库副本（离线版用）
+│           ├── router/            路由与守卫
+│           ├── stores/            Pinia：全局状态、登录态
+│           ├── styles/            全局样式
+│           ├── utils/             格式化
+│           └── views/             9 个页面
+├── 在线体验版/                    纯静态免安装版（单文件 HTML）
+├── 项目材料/                      概要、方案、PPT、视频、界面图
+└── 提交包/                        按提交要求整理好的完整交付目录
 ```
 
 ---
 
-## 三、快速开始
+## 四、快速开始
 
-### 方式一：Maven 启动（开发常用）
+### 方式一：直接运行 jar（推荐，无需 Maven）
 
 ```bash
-cd backend
+cd 源码/backend
+java -jar target/mocklens-server.jar --server.port=8080
+```
+
+浏览器打开 <http://localhost:8080>。
+
+- 需要 JDK 17 及以上
+- 首次启动会在**当前目录**生成 `data/` 文件夹（H2 数据库），不要删除
+- 演示账号：`demo / 123456`，也可以自行注册
+
+### 方式二：IDEA / Maven
+
+```bash
+cd 源码/backend
 mvn spring-boot:run
 ```
 
-浏览器访问 <http://localhost:8080>。
+或用 IDEA 打开 `源码/backend`，运行 `MockLensApplication`。
 
-### 方式二：打包后运行
-
-```bash
-cd backend
-mvn clean package -DskipTests
-java -jar target/mocklens-server-1.0.0.jar --server.port=8080
-```
-
-> 首次启动会在**当前工作目录**生成 `data/` 文件夹（H2 数据库文件），请勿删除。
-
-### 前端单独开发
+### 方式三：前端开发模式（前后端分离调试）
 
 ```bash
-cd frontend
+# 终端 1：后端（8080）
+cd 源码/backend && mvn spring-boot:run
+
+# 终端 2：前端（5173，已配置 /api 代理到 8080）
+cd 源码/frontend
 npm install
-npm run dev          # 开发服务器，默认 5173，接口代理到 8080
-npm run build        # 构建产物，可复制到 backend/src/main/resources/static
+npm run dev
 ```
 
----
+访问 <http://localhost:5173>。
 
-## 四、默认账号
+### 方式四：免安装单文件
 
-| 用户名 | 密码 |
-|---|---|
-| `demo` | `123456` |
-
-启动时自动预置。注册新账号后，历史会话按用户隔离，越权访问统一返回 404。
+双击 `在线体验版/面鉴MockLens-在线体验.html` 即可，不需要 JDK、不需要起服务。
+评分、组卷、报告逻辑在浏览器内运行，数据存 `localStorage`。
 
 ---
 
-## 五、主要接口
-
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| POST | `/api/auth/register` | 注册 |
-| POST | `/api/auth/login` | 登录，返回 7 天有效令牌 |
-| POST | `/api/auth/logout` | 退出 |
-| GET | `/api/meta/positions` | 岗位与题型元数据 |
-| GET | `/api/kb/questions` | 题库查询（岗位 / 题型 / 关键词 / 收藏） |
-| POST | `/api/sessions` | 创建面试会话（组卷） |
-| GET | `/api/sessions/{id}` | 恢复会话（断点续答） |
-| POST | `/api/sessions/{id}/answers` | 提交作答，返回评分与追问 |
-| GET | `/api/sessions/{id}/report` | 能力报告与改进计划 |
-| POST | `/api/sessions/{id}/retrain` | 弱项专练组卷 |
-| GET | `/api/sessions` | 训练档案（分页） |
-| POST | `/api/resume/parse` | 简历上传解析（docx / txt / md） |
-
-除注册与登录外，所有接口需携带 `Authorization: Bearer <token>`。
-
----
-
-## 六、评分与追问机制
-
-- **六维评分**：专业准确度、思考深度、逻辑严谨性、表达清晰度、沟通应变、岗位匹配。
-- **证据链**：逐条给出命中要点（加分依据）与缺失要点（扣分依据），结论可追溯到原话。
-- **动态追问**：浅答追问细节、深答继续加压、偏题拉回主线；同一题两轮追问不会重复同一角度。
-- **问法轮换**：同一考点准备 3 种问法，按场次稳定抽取，避免背题。
-
----
-
-## 七、接入大模型面试官（可选）
-
-面试官的话术默认由本地模板生成；配置模型后改为**模型实时生成**，会接住你回答里的具体细节，
-不再出现「嗯，我听到了」这种固定回应。
-
-**职责划分是刻意的**：追问方向（引导 / 深挖 / 边界）仍由本地规则决定，保证策略稳定、报告可复现；
-模型只负责「怎么把这句话说出来」。模型超时、报错、返回格式不对，一律自动退回模板，面试不会中断。
-
-### 配置步骤
-
-1. 复制 `backend/application-local.example.yml` 为 `backend/application-local.yml`
-2. 填入方舟 API Key（[火山引擎控制台](https://console.volcengine.com/ark) → API Key 管理）
-3. 在 `backend/` 目录正常启动即可，无需改代码
-
-```yaml
-mocklens:
-  llm:
-    enabled: true
-    base-url: https://ark.cn-beijing.volces.com/api/v3
-    api-key: 你的 Key
-    model: doubao-seed-2-1-lite-260915   # 或控制台创建的接入点 ID（ep-xxxxxxxx）
-    thinking: off                        # 关闭深度思考：开着会 30s+ 甚至超时
-```
-
-> `thinking` 建议显式写 `off`。不配或配成 `on` 时，豆包会先跑一大段推理再出正文，
-> 15s 超时后就被降级成本地模板话术了；关掉之后一轮约 1～2s。
-
-也可以不改文件，直接用环境变量：
+## 五、构建
 
 ```bash
-# Windows PowerShell
-$env:ARK_API_KEY="你的Key"; mvn spring-boot:run
-# macOS / Linux
-ARK_API_KEY=你的Key mvn spring-boot:run
+# 后端：打可执行 jar（前端产物需先构建到 src/main/resources/static）
+cd 源码/backend
+mvn clean package -DskipTests
+
+# 前端：三套产物
+cd 源码/frontend
+npm install
+npm run build           # 常规版，产物 dist/，供后端同源部署
+npm run build:offline   # 在线体验版，产物 dist-offline/
+npm run build:single    # 单文件版，产物 dist-single/，再执行 python _inline.py 内联
 ```
-
-> `application-local.yml` 已在 `.gitignore` 中，密钥不会被提交。
-
-### 换成别的模型
-
-接口用的是 OpenAI 兼容协议，改两行即可：
-
-| 服务 | base-url | model |
-|---|---|---|
-| 豆包（方舟） | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-2-1-lite-260915` |
-| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
-| 通义千问 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
-| 本地 Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5:7b` |
-
-配置生效后，面试间标题栏会显示「AI 面试官」标记；`GET /api/meta` 的 `ai` 字段为 `true`。
 
 ---
 
-## 八、说明
+## 六、测试
 
-- 题库与评分规则全部内置在本地，无外部网络依赖；接入大模型是**可选项**，不配也能完整跑通。
-- 数据库默认为 H2 文件库，切换 MySQL 只需修改 `application.yml` 的 `url / driver / username / password`。
-- 前端为 Vue SPA，请通过 `http://localhost:8080` 访问；直接用 `file://` 打开会被浏览器拦截模块加载。
+```bash
+cd 源码/backend
+mvn test
+```
+
+当前结果：**56 个用例全部通过**（评分引擎、接口集成、能力成长、业务线角色、模型话术、选岗决策）。
+
+| 测试类 | 覆盖内容 |
+|---|---|
+| `ScoringEngineTest` | 知识库加载完整性、完整回答与空泛回答的分差、追问阈值 |
+| `ApiIntegrationTest` | 未带令牌 401、注册/登录/重复注册/错误密码/退出后失效、参数校验 400、指定题目组卷、作答到结算产出六维报告、越权访问返回 404、档案分页结构、简历文本解析、txt 上传、过短文本 400 |
+| `StatsApiTest` | 能力总览/雷达/趋势/弱项四组接口的空数据零值、真实评分口径、进步斜率、账号隔离 |
+| `BizRoleTest` | 管理员注册邀请码校验、业务线岗位白名单、岗位化追问风格差异、跨账号隔离 |
+| `LlmInterviewerTest` / `OpenAiCompatClientTest` | 岗位画像注入提示词、模型不可用时规则话术降级、OpenAI 兼容客户端解析 |
+| `AdviceApiTest` | 选岗适配度排行降序与零值、下一场计划字段、业务线白名单过滤、账号隔离、未登录 401 |
+
+集成测试使用内存 H2（`jdbc:h2:mem:mocklens-*-test`），不会污染运行库。端到端与 UI 走查脚本见 `tests/`，原始结果在 `tests/results/`。
+
+---
+
+## 七、接口概览
+
+完整说明见 `docs/接口文档.md`。
+
+| 方法 | 路径 | 说明 | 需登录 |
+|---|---|---|---|
+| POST | `/api/auth/register` | 注册 | 否 |
+| POST | `/api/auth/login` | 登录 | 否 |
+| GET | `/api/auth/me` | 当前用户 | 是 |
+| POST | `/api/auth/logout` | 退出并吊销令牌 | 是 |
+| GET | `/api/meta` | 岗位、维度、题型等元数据 | 是 |
+| GET | `/api/kb/questions?pos=` | 题库列表 | 是 |
+| GET | `/api/kb/questions/{id}` | 题目详情 | 是 |
+| GET | `/api/kb/units?pos=` | 知识单元 | 是 |
+| GET | `/api/kb/search?q=&pos=&limit=` | 知识库检索 | 是 |
+| POST | `/api/resume/parse` | 上传简历（multipart） | 是 |
+| POST | `/api/resume/parse-text` | 粘贴简历文本解析 | 是 |
+| POST | `/api/sessions` | 开始一场面试 | 是 |
+| GET | `/api/sessions?page=&size=` | 档案分页 | 是 |
+| GET | `/api/sessions/{id}` | 会话详情（断点续答） | 是 |
+| POST | `/api/sessions/{id}/answers` | 提交一轮作答 | 是 |
+| POST | `/api/sessions/{id}/finish` | 结算 | 是 |
+| GET | `/api/sessions/{id}/report` | 报告 | 是 |
+| POST | `/api/sessions/{id}/retrain` | 弱项专练组卷 | 是 |
+| DELETE | `/api/sessions/{id}` | 删除记录 | 是 |
+| GET | `/api/stats/overview\|radar\|trend\|weakness` | 能力成长分析（总览/雷达/趋势/弱项） | 是 |
+| GET | `/api/admin/overview\|sessions` | 管理员跨学员汇总（仅 admin 角色） | 是 |
+| GET | `/api/advice/positions?biz=` | 岗位适配度排行 | 是 |
+| GET | `/api/advice/next?biz=` | 下一场训练计划（岗位/强度/聚焦维度/追问风格） | 是 |
+
+---
+
+## 八、数据与隐私
+
+- 所有数据存放在本机 H2 文件库，不上传任何第三方服务
+- 密码只存 PBKDF2 派生值（12 万次迭代 + 16 字节随机盐），不存明文
+- 语音识别调用浏览器本地能力，音频不上传
+- 不需要邮箱、手机号等个人信息
+
+---
+
+## 九、说明
+
+- 界面与配图中的演示数据均为构造的测试内容
+- 部分视觉素材由 AI 辅助生成，业务逻辑、评分算法与前后端代码为自主实现
+- 知识库 `knowledge-base.json` 为本地结构化数据，可自行扩充题目与岗位
+
+---
+
+## 十、常见问题
+
+**Q：双击 `index.html` 为什么是空白？**
+前端是 Vue SPA，用 `file://` 打开会被浏览器拦截模块加载。请用 jar 启动后访问 `http://localhost:8080`，或直接打开 `在线体验版` 里的单文件 HTML。
+
+**Q：端口被占用？**
+`java -jar mocklens-server.jar --server.port=8081`。
+
+**Q：换 MySQL？**
+改 `application.yml` 的 `spring.datasource` 四项（url / driver / username / password），`ddl-auto` 保持 `update` 即可自动建表。
+
+**Q：数据存在哪？**
+jar 所在目录的 `data/mocklens.mv.db`。删除该文件即清空全部数据。
+
+
+---
+
+## 附：v1.2 五维评分标准对照
+
+依据项目推进检查表的五维评分标准（实用性 25% / 创新性 15% / 完整度 25% / 难度 15% / 团队合作与项目管理 20%），系统新增「评审与过程」页面：`#/review`。该页把需求—功能—证据、具名竞品对照、主链路闭环、技术难点验证、周任务动态评分集中展示，并内置五维分数重算。`启动.bat` 同步增强为自动探测 JDK 17、校验 JVM 完整性和端口占用提示；完整对照见《项目优化说明》。
+
+
+---
+
+## 附：v1.3 能力成长分析
+
+新增「能力成长」页（`#/stats`）与四组统计接口（`GET /api/stats/overview|radar|trend|weakness`），把分散在各场报告中的六维评分与失分标签聚合为持续成长画像：能力总览（场次/均分/进步幅度/活跃度）、六维雷达（均值/环比/达标度/强弱项）、成长曲线（总分与六维时间序列）、弱项聚合（高频缺失考点与复习建议）。全部按账号隔离，只读复用已固化评分数据；新补 6 个单元测试与 21 项端到端验收，全量测试 44 项通过。在线体验版用本地数据实现了同口径的简化统计。
+
+
+---
+
+## 附：v1.4 多用户多业务迭代
+
+系统升级为「一套引擎、多条业务线、两类角色」：新增学员/管理员角色（管理员需用邀请码注册，系统预置 admin/Admin@123456 演示账号），新增校园实训/企业招聘/个人练习三条业务线（各有岗位白名单、推荐强度与关注指标），会话记录业务线与来源，管理员可跨学员查看汇总看板（#/admin）。追问引擎把岗位 caliber 真正注入模型提示词与规则话术，后端岗压机制、测试岗压覆盖率，风格差异明显。新增系统内「测试看板」（#/quality）把测试结果与证据现场可视化。新增 6 项业务线角色单测与 22 项端到端验收，全量 50 项单测通过。
+
+
+---
+
+## 附：v1.6 选岗决策
+
+新增「选岗决策」接口组（`GET /api/advice/positions|next`），把「回望过去」的能力成长升级为「决定下一步」：岗位适配度排行综合历史均分（70%）与岗位权重维度上的能力倾向（30%），给出 `fit` 分、档位与建议动作并按适配度降序；下一场训练计划结合业务线默认强度/题量，按「岗位权重 × 距达标线差距」挑出两个聚焦维度，并从岗位 caliber 提炼一句岗位化追问风格提示。未练过的岗位给保守参考分，空数据返回结构完整的默认计划，全部按账号隔离。新增 `AdviceApiTest` 6 项单测（空数据零值、真实成绩口径、业务线白名单、账号隔离、未登录 401），全量 **56 项单测通过**。本轮同时把整套参赛文档（md/docx/pdf）整理进仓库 `docs/`，与源码同版本交付。
