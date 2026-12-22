@@ -135,7 +135,7 @@ onMounted(async () => {
 .quality-page { min-height: 100vh; background: #f6f8fb; color: #1b2330; }
 .quality-hero { background: linear-gradient(135deg, #10243c, #1f4e79); color: #fff; padding: 54px 20px 40px; }
 .hero-in { max-width: 1100px; margin: 0 auto; }
-.eyebrow { font-size: 12px; letter-spacing: .16em; color: #8fc0f0; }
+.eyebrow { font-size: 12px; letter-spacing: .16em; color: #8fc0f0; margin-bottom: 0; }
 h1 { margin: 10px 0 14px; font-size: 34px; }
 .quality-hero p { max-width: 760px; line-height: 1.8; color: #cddff0; margin: 0 0 26px; }
 .score-strip { display: flex; gap: 14px; flex-wrap: wrap; }

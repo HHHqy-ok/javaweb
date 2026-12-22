@@ -482,7 +482,7 @@ onMounted(load)
 .admin-page { min-height: 100vh; background: #f6f8fb; color: #1b2330; }
 .admin-hero { background: linear-gradient(135deg, #2b1a3d, #6d3b8e); color: #fff; padding: 52px 20px 38px; }
 .hero-in { max-width: 1100px; margin: 0 auto; }
-.eyebrow { font-size: 12px; letter-spacing: .16em; color: #d6b8ee; }
+.eyebrow { font-size: 12px; letter-spacing: .16em; color: #d6b8ee; margin-bottom: 0; }
 h1 { margin: 10px 0 14px; font-size: 34px; }
 .admin-hero p { max-width: 780px; line-height: 1.8; color: #eadcf4; margin: 0 0 18px; }
 .hero-tags { display: flex; gap: 8px; flex-wrap: wrap; }
