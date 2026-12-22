@@ -24,10 +24,11 @@ public class InterviewerController {
         this.interviewer = interviewer;
     }
 
-    /** 开局：指定岗位与题量，生成第一位「只准备了一半」的候选人。 */
+    /** 开局：指定岗位与题量，生成第一位「只准备了一半」的候选人。题量缺省 3（服务端夹在 1–5）。 */
     @PostMapping("/start")
     public Map<String, Object> start(@RequestBody StartReq req, HttpServletRequest http) {
-        return interviewer.start(uid(http), req.positionId(), req.qCount());
+        int qCount = req.qCount() == null ? 3 : req.qCount();
+        return interviewer.start(uid(http), req.positionId(), qCount);
     }
 
     public record StartReq(String positionId, Integer qCount) {}
