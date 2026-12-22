@@ -1,0 +1,60 @@
+# 面鉴 MockLens 一键部署编排。
+# 默认 profile：Spring Boot + H2 文件库，零外部依赖，数据落在 ./data 目录。
+# 带 MySQL：docker compose --profile mysql up -d
+#
+# 注意：业务技术栈仍是 Spring Boot(后端) + Vue 3(前端，构建产物由后端同源托管)。
+# Docker 只负责打包与编排，不改变任何业务代码。
+services:
+
+  # ---- 应用（默认 H2 模式，改环境变量即可切 MySQL，见下方 mysql profile 注释）----
+  app:
+    build: ./backend
+    container_name: mocklens-app
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Asia/Shanghai
+      # 管理员注册码（生产环境务必修改）
+      MOCKLENS_ADMIN_CODE: ${MOCKLENS_ADMIN_CODE:-MOCKLENS-ADMIN-2026}
+      # 大模型面试官话术：不填 key 自动走本地规则话术，功能不受影响
+      MOCKLENS_LLM_ENABLED: ${MOCKLENS_LLM_ENABLED:-true}
+      ARK_API_KEY: ${ARK_API_KEY:-}
+      ARK_BASE_URL: ${ARK_BASE_URL:-https://ark.cn-beijing.volces.com/api/v3}
+      ARK_MODEL: ${ARK_MODEL:-doubao-seed-2-1-lite-260915}
+      # ---- 数据源：默认 H2 文件库 ----
+      SPRING_DATASOURCE_URL: jdbc:h2:file:/app/data/mocklens;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE
+      SPRING_DATASOURCE_USERNAME: sa
+      SPRING_DATASOURCE_PASSWORD: ""
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  # ---- 可选：MySQL 8（--profile mysql 时启用）----
+  # 启用后同时给 app 加环境变量切换数据源（见下方注释，直接改 app.environment 即可）：
+  #   SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/mocklens?useUnicode=true&characterEncoding=utf8&serverTimezone=GMT%2B8
+  #   SPRING_DATASOURCE_USERNAME: mocklens
+  #   SPRING_DATASOURCE_PASSWORD: mocklens-pass-2026
+  #   SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
+  mysql:
+    image: mysql:8.4
+    container_name: mocklens-mysql
+    profiles: ["mysql"]
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_DATABASE: mocklens
+      MYSQL_USER: mocklens
+      MYSQL_PASSWORD: mocklens-pass-2026
+      MYSQL_ROOT_PASSWORD: root-pass-change-me
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "mocklens", "-pmocklens-pass-2026"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mysql-data:

@@ -46,8 +46,8 @@ class ScoringEngineTest {
     @Test
     void 知识库应加载完整() {
         assertEquals(10, kb.positions().size(), "岗位模型应为 10 个");
-        assertEquals(172, kb.data().questions().size(), "题库应为 172 道");
-        assertEquals(172, kb.data().units().size(), "知识单元应与题目一一对应");
+        assertEquals(300, kb.data().questions().size(), "题库应为 300 道（每岗位 30 道）");
+        assertEquals(300, kb.data().units().size(), "知识单元应与题目一一对应");
 
         // 换问法：同一考点多种切入角度，总问法数应明显多于题目数；
         // 且同一场次内必须稳定（刷新不换题），不同场次允许换说法
@@ -68,15 +68,15 @@ class ScoringEngineTest {
             assertEquals(new TreeSet<>(cats), new TreeSet<>(cnt.keySet()), p.id() + " 的题型不齐");
             int total = cnt.values().stream().mapToInt(Integer::intValue).sum();
             assertTrue(total >= 12, p.id() + " 题量过少：" + total);
-            assertTrue(total <= 26, p.id() + " 题量过多：" + total);
+            assertTrue(total <= 32, p.id() + " 题量过多：" + total);
             for (Map.Entry<String, Integer> e : cnt.entrySet()) {
-                assertTrue(e.getValue() <= 5, p.id() + "/" + e.getKey() + " 单题型超过 5 道");
+                assertTrue(e.getValue() <= 6, p.id() + "/" + e.getKey() + " 单题型超过 6 道");
             }
         }
 
-        // 技术岗招聘量大、考得深，题量应多于职能岗
-        assertTrue(kb.questions("be").size() > kb.questions("hr").size(),
-                "技术岗题量应多于职能岗，体现市场配比");
+        // 技术岗招聘量大、考得深，题量不低于职能岗（题库扩容后各岗位均衡配齐 30 题）
+        assertTrue(kb.questions("be").size() >= kb.questions("hr").size(),
+                "技术岗题量应不低于职能岗");
 
         // 每道题的 ref 都要能找到知识单元，否则报告里的「去知识库看」会落空
         for (Kb.Question q : kb.data().questions()) {
