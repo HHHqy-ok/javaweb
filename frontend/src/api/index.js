@@ -120,6 +120,41 @@ const httpApi = {
   interviewerNext: (id) => http.post(`/interviewer/${id}/next`),
   interviewerFinish: (id) => http.post(`/interviewer/${id}/finish`),
 
+  /** 错题本：同步 / 列表 / 汇总 / 标记掌握。 */
+  mistakesSync: () => http.post('/mistakes/sync'),
+  mistakesList: (mastered = null, pos = '') =>
+    http.get('/mistakes', { params: { mastered: mastered ?? undefined, pos: pos || undefined } }),
+  mistakesSummary: () => http.get('/mistakes/summary'),
+  mistakesMaster: (id, mastered = true) => http.post(`/mistakes/${id}/master`, { mastered }),
+
+  /** 训练目标：设置 / 列表 / 总进度 / 删除。 */
+  goalsSave: (payload) => http.post('/goals', payload),
+  goalsList: () => http.get('/goals'),
+  goalsProgress: () => http.get('/goals/progress'),
+  goalsDelete: (id) => http.delete(`/goals/${id}`),
+
+  /** 学习笔记。 */
+  notesAdd: (payload) => http.post('/notes', payload),
+  notesList: () => http.get('/notes'),
+  notesDelete: (id) => http.delete(`/notes/${id}`),
+
+  /** 每日打卡。 */
+  checkin: () => http.post('/checkins'),
+  checkinStatus: () => http.get('/checkins'),
+
+  /** 修改密码。 */
+  changePassword: (oldPassword, newPassword) => http.post('/auth/password', { oldPassword, newPassword }),
+
+  /** 逐轮对话与审计卡导出。 */
+  transcript: (id) => http.get(`/sessions/${id}/transcript`),
+  exportCard: (id) => http.get(`/sessions/${id}/export`),
+
+  /** 用户反馈与管理端反馈列表。 */
+  feedbackSubmit: (payload) => http.post('/feedback', payload),
+  adminFeedback: () => http.get('/admin/feedback'),
+  adminDims: () => http.get('/admin/dims'),
+  adminGoals: () => http.get('/admin/goals'),
+
   /** 简历上传：multipart，交给 axios 自动生成 boundary，不要手写 Content-Type。 */
   resumeParse: (file) => {
     const fd = new FormData()

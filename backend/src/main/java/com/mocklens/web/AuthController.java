@@ -41,6 +41,15 @@ public class AuthController {
         return auth.updateProfile(u, req.nickname(), req.bizLine());
     }
 
+    /** 修改密码：验证旧密码后更新，新密码至少 8 位。 */
+    @PostMapping("/password")
+    public Map<String, Object> password(@RequestBody PasswordReq req, HttpServletRequest http) {
+        UserEntity u = (UserEntity) http.getAttribute("user");
+        return auth.changePassword(u, req.oldPassword(), req.newPassword());
+    }
+
+    public record PasswordReq(String oldPassword, String newPassword) {}
+
     @PostMapping("/register")
     public ResponseEntity<Map<String, Object>> register(@RequestBody RegisterReq req) {
         return ResponseEntity.status(HttpStatus.CREATED)

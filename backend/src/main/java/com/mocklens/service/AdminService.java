@@ -29,6 +29,7 @@ public class AdminService {
     private final UserRepository users;
     private final KnowledgeBaseService kb;
     private final ObjectMapper mapper;
+    private GoalService goalService;
 
     public AdminService(SessionRepository sessions, UserRepository users,
                         KnowledgeBaseService kb, ObjectMapper mapper) {
@@ -37,6 +38,10 @@ public class AdminService {
         this.kb = kb;
         this.mapper = mapper;
     }
+
+    /** 注入 GoalService（避免与 GoalService 依赖本类的循环，用 setter）。 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void injectGoalService(GoalService gs) { this.goalService = gs; }
 
     @Transactional(readOnly = true)
     public Map<String, Object> overview(UserEntity caller, String bizFilter) {
@@ -262,5 +267,57 @@ public class AdminService {
         Map<String, Integer> out = new LinkedHashMap<>();
         for (Map.Entry<String, Integer> e : list) out.put(e.getKey(), e.getValue());
         return out;
+    }
+    /* ============================================================
+       v1.9 新增：维度分布与全员目标
+       ============================================================ */
+
+    /** 六维跨学员分布：均分之外给出低/中/高三档人数，运营据此定位普遍弱项。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> dimBreakdown(UserEntity caller) {
+        requireAdmin(caller);
+        List<SessionEntity> finished = sessions.findAllByOrderByStartedAtDesc().stream()
+                .filter(s -> "FINISHED".equals(s.getStatus()))
+                .toList();
+        Map<String, List<Integer>> perDim = new LinkedHashMap<>();
+        for (SessionEntity s : finished) {
+            try {
+                Map<String, Object> dims = mapper.readValue(s.getDimsJson() == null ? "{}" : s.getDimsJson(),
+                        new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+                for (String k : DIM_KEYS) {
+                    Object v = dims.get(k);
+                    if (v instanceof Number n) {
+                        perDim.computeIfAbsent(k, x -> new ArrayList<>()).add(n.intValue());
+                    }
+                }
+            } catch (Exception ignored) {
+                /* 单场 dimsJson 损坏不阻塞整体统计 */
+            }
+        }
+        List<Map<String, Object>> dims = new ArrayList<>();
+        for (String k : DIM_KEYS) {
+            List<Integer> vs = perDim.getOrDefault(k, List.of());
+            int avg = vs.isEmpty() ? 0 : (int) Math.round(vs.stream().mapToInt(Integer::intValue).average().orElse(0));
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("key", k);
+            m.put("avg", avg);
+            m.put("sample", vs.size());
+            m.put("low", vs.stream().filter(v -> v < 50).count());
+            m.put("mid", vs.stream().filter(v -> v >= 50 && v < 75).count());
+            m.put("high", vs.stream().filter(v -> v >= 75).count());
+            dims.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("dims", dims);
+        out.put("sessions", finished.size());
+        return out;
+    }
+
+    /** 全员训练目标：目标与达成进度一起看，运营据此判断学员是否需要辅导。 */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> allGoals(UserEntity caller) {
+        requireAdmin(caller);
+        return goalService.listAll(caller.getId(), id -> users.findById(id)
+                .map(UserEntity::getNickname).orElse("已注销"));
     }
 }

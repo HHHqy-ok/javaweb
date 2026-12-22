@@ -911,4 +911,83 @@ public class InterviewService {
             throw new IllegalStateException("报告解析失败", e);
         }
     }
+
+    /* ============================================================
+       逐轮对话与导出（v1.9 新增）
+       ============================================================ */
+
+    /** 逐轮对话记录：按题目分组，每轮含问题、原话、用时与覆盖率，复盘可直接引用。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> transcript(String sessionId, String ownerId) {
+        SessionEntity s = load(sessionId, ownerId);
+        List<TurnEntity> list = turns.findBySessionIdOrderByIdAsc(sessionId);
+        List<Map<String, Object>> items = new ArrayList<>();
+        LinkedHashMap<String, Map<String, Object>> byQid = new LinkedHashMap<>();
+        for (TurnEntity t : list) {
+            Map<String, Object> g = byQid.computeIfAbsent(t.getQid(), k -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("qid", t.getQid());
+                m.put("q", t.getQuestionText());
+                m.put("rounds", new ArrayList<Map<String, Object>>());
+                items.add(m);
+                return m;
+            });
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("round", t.getRound());
+            r.put("question", t.getQuestionText());
+            r.put("answer", t.getAnswerText() == null ? "" : t.getAnswerText());
+            r.put("durationMs", t.getDurationMs());
+            try {
+                Map<String, Object> a = mapper.readValue(t.getAnalysisJson() == null ? "{}" : t.getAnalysisJson(),
+                        new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+                r.put("cov", a.get("cov"));
+                r.put("missing", a.get("missing"));
+            } catch (Exception e) {
+                r.put("cov", null);
+            }
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> rounds = (List<Map<String, Object>>) g.get("rounds");
+            rounds.add(r);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("sessionId", sessionId);
+        out.put("posName", kb.position(s.getPositionId()).map(Kb.Position::name).orElse(s.getPositionId()));
+        out.put("status", s.getStatus());
+        out.put("total", s.getTotal());
+        out.put("questions", items);
+        return out;
+    }
+
+    /** 审计卡导出：服务端生成可直接分享的 markdown 文本，与前端审计卡同口径。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> exportCard(String sessionId, String ownerId) {
+        Map<String, Object> rep = report(sessionId, ownerId);
+        StringBuilder sb = new StringBuilder();
+        sb.append("【面鉴 MockLens · 评分审计卡】\n");
+        sb.append(rep.get("posName")).append(" · ").append(rep.get("grade")).append(" 级 · 总分 ")
+                .append(rep.get("total")).append("/100\n\n");
+        sb.append("— 六维评分 —\n");
+        Object dims = rep.get("dims");
+        if (dims instanceof Map<?, ?> dm) {
+            for (Map.Entry<?, ?> e : dm.entrySet()) sb.append(e.getKey()).append(": ").append(e.getValue()).append("\n");
+        }
+        sb.append("\n— 逐题核验 —\n");
+        Object evd = rep.get("evidence");
+        int i = 1;
+        if (evd instanceof List<?> list) {
+            for (Object o : list) {
+                if (o instanceof Map<?, ?> e) {
+                    sb.append("第").append(i++).append("题 覆盖率 ").append(e.get("cov")).append("%")
+                            .append("｜缺失: ").append(e.get("missing")).append("\n");
+                }
+            }
+        }
+        sb.append("\n本卡每条分数都对应报告中的可下钻证据：命中词、缺失考点与用户原话，评分不是黑盒。");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("filename", "mocklens-audit-" + sessionId + ".md");
+        out.put("text", sb.toString());
+        out.put("generatedAt", System.currentTimeMillis());
+        return out;
+    }
 }
+

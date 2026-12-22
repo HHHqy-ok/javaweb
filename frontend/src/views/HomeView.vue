@@ -48,6 +48,49 @@
       </div>
     </section>
 
+    <section v-if="checkin || goals.length || goalShow" class="sec study-sec">
+      <div class="study-grid">
+        <div class="card study-card">
+          <div class="sc-head">
+            <b>每日打卡</b>
+            <em v-if="checkin">连续 {{ checkin.streak }} 天 · 累计 {{ checkin.total }} 天</em>
+          </div>
+          <button v-if="checkin && !checkin.checkedToday" class="btn btn-primary btn-sm" :disabled="checking" @click="doCheckin">
+            {{ checking ? '打卡中…' : '今日打卡' }}
+          </button>
+          <p v-else class="sc-done">今天已打卡 ✓ 保持节奏最重要。</p>
+        </div>
+        <div class="card study-card">
+          <div class="sc-head">
+            <b>训练目标</b>
+            <button class="tiny-btn" @click="goalShow = !goalShow">{{ goalShow ? '收起' : '设个目标' }}</button>
+          </div>
+          <div v-if="goals.length" class="g-list">
+            <div v-for="g in goals" :key="g.id" class="g-row">
+              <div>
+                <b>{{ g.positionName }}</b>
+                <span>目标 {{ g.targetScore }} 分 / {{ g.targetSessions }} 场</span>
+              </div>
+              <div class="g-bar"><i :style="{ width: `${g.sessionsPct}%` }" /></div>
+              <em>{{ g.sessions }}/{{ g.targetSessions }} 场{{ g.achieved ? ' · 已达成 ✓' : '' }}</em>
+              <button class="tiny-btn del" @click="delGoal(g.id)">删</button>
+            </div>
+          </div>
+          <p v-else class="sc-hint">还没定目标——定一个，进度条会推着你练。</p>
+          <div v-if="goalShow" class="g-form">
+            <select v-model="gPos" class="g-select">
+              <option value="">选岗位</option>
+              <option v-for="p in positions" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+            <input v-model.number="gScore" type="number" min="1" max="100" class="g-input" title="目标总分" />
+            <input v-model.number="gCount" type="number" min="1" max="50" class="g-input" title="目标场次" />
+            <button class="btn btn-primary btn-sm" :disabled="!gPos || gSaving" @click="saveGoal">保存</button>
+          </div>
+          <p v-if="gErr" class="sc-err">{{ gErr }}</p>
+        </div>
+      </div>
+    </section>
+
     <section class="sec">
       <div class="sec-head">
         <h2>选一个岗位，题目和权重都会跟着换</h2>
@@ -179,6 +222,61 @@ const recs = ref([])
 const loading = ref(true)
 const error = ref('')
 
+/* 训练目标 + 每日打卡 */
+const goals = ref([])
+const goalProg = ref(null)
+const goalShow = ref(false)
+const gPos = ref('')
+const gScore = ref(80)
+const gCount = ref(3)
+const gSaving = ref(false)
+const gErr = ref('')
+const checkin = ref(null)
+const checking = ref(false)
+
+async function loadStudy() {
+  try {
+    const [g, p, c] = await Promise.all([api.goalsList(), api.goalsProgress(), api.checkinStatus()])
+    goals.value = g || []
+    goalProg.value = p
+    checkin.value = c
+  } catch { /* 未登录或离线版：静默隐藏卡片 */ }
+}
+
+async function saveGoal() {
+  if (!gPos.value || gSaving.value) return
+  gSaving.value = true
+  gErr.value = ''
+  try {
+    await api.goalsSave({ positionId: gPos.value, targetScore: gScore.value, targetSessions: gCount.value })
+    goalShow.value = false
+    await loadStudy()
+  } catch (e) {
+    gErr.value = e.message
+  } finally {
+    gSaving.value = false
+  }
+}
+
+async function delGoal(id) {
+  try {
+    await api.goalsDelete(id)
+    await loadStudy()
+  } catch (e) {
+    gErr.value = e.message
+  }
+}
+
+async function doCheckin() {
+  if (checking.value) return
+  checking.value = true
+  try {
+    checkin.value = await api.checkin()
+  } finally {
+    checking.value = false
+  }
+}
+
 /* 选岗追问 */
 const askPos = ref('')
 const askQ = ref('')
@@ -235,6 +333,7 @@ async function load() {
     // history 现在返回分页对象：首页只需要最近几条
     const res = await api.history(0, 6)
     recs.value = res.items || []
+    loadStudy()
   } catch (e) {
     error.value = e.message
   } finally {
@@ -274,4 +373,28 @@ onMounted(load)
 .ask-answer { margin: 6px 0; font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
 .ask-a em { font-size: 12px; color: var(--muted, #8b877b); font-style: normal; }
 .ask-hint { margin-top: 10px; font-size: 12px; color: var(--muted, #8b877b); }
+/* 训练目标 + 打卡 */
+.study-sec { margin-top: 4px; }
+.study-grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; }
+.study-card { padding: 18px 20px; }
+.sc-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.sc-head b { font-size: 15px; }
+.sc-head em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.sc-done { font-size: 13px; color: var(--green); }
+.sc-hint { font-size: 12.5px; color: var(--muted); }
+.sc-err { margin-top: 8px; font-size: 12.5px; color: var(--red); }
+.tiny-btn { font-size: 12.5px; color: var(--primary); background: var(--primary-l); border-radius: 999px; padding: 4px 12px; }
+.tiny-btn.del { color: var(--red); background: transparent; }
+.g-list { display: flex; flex-direction: column; gap: 10px; }
+.g-row { display: grid; grid-template-columns: 1fr 90px auto auto; gap: 10px; align-items: center; font-size: 12.5px; }
+.g-row b { display: block; font-size: 13px; }
+.g-row span { color: var(--muted); }
+.g-row em { font-style: normal; color: var(--ink-2); white-space: nowrap; }
+.g-bar { background: var(--line-2); border-radius: 6px; height: 8px; overflow: hidden; }
+.g-bar i { display: block; height: 100%; background: var(--primary); }
+.g-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+.g-select, .g-input { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 13px; background: #fff; }
+.g-input { width: 76px; }
+@media (max-width: 760px) { .study-grid { grid-template-columns: 1fr; } }
+
 </style>

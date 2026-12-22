@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -45,5 +46,17 @@ public class AdminController {
 
     private UserEntity requireUser(HttpServletRequest req) {
         return (UserEntity) req.getAttribute("user");
+    }
+
+    /** 六维跨学员分布：均分与低/中/高三档人数，定位普遍弱项。 */
+    @GetMapping("/dims")
+    public Map<String, Object> dims(HttpServletRequest req) {
+        return admin.dimBreakdown(requireUser(req));
+    }
+
+    /** 全员训练目标与达成进度。 */
+    @GetMapping("/goals")
+    public List<Map<String, Object>> goals(HttpServletRequest req) {
+        return admin.allGoals(requireUser(req));
     }
 }

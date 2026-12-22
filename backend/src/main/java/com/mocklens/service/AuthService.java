@@ -183,6 +183,27 @@ public class AuthService {
         return userView(u);
     }
 
+    /** 修改密码：验证旧密码，新密码至少 8 位；改完旧令牌仍有效直到过期，建议前端改完重新登录。 */
+    @Transactional
+    public Map<String, Object> changePassword(UserEntity u, String oldPassword, String newPassword) {
+        if (oldPassword == null || oldPassword.isBlank() || newPassword == null || newPassword.isBlank()) {
+            throw ApiException.badRequest("旧密码与新密码都不能为空");
+        }
+        if (newPassword.length() < 8) throw ApiException.badRequest("新密码至少 8 位");
+        if (newPassword.length() > 64) throw ApiException.badRequest("新密码最长 64 位");
+        String got = derive(oldPassword, u.getSalt());
+        boolean ok = MessageDigest.isEqual(
+                got.getBytes(StandardCharsets.UTF_8),
+                u.getPasswordHash().getBytes(StandardCharsets.UTF_8));
+        if (!ok) throw ApiException.badRequest("旧密码不正确");
+        u.setPasswordHash(derive(newPassword, u.getSalt()));
+        users.save(u);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("changed", true);
+        out.put("message", "密码已修改，请用新密码重新登录");
+        return out;
+    }
+
     @Transactional
     public void logout(String token) {
         if (token == null || token.isBlank()) return;

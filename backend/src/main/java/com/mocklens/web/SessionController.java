@@ -88,4 +88,16 @@ public class SessionController {
         service.delete(id, uid(http));
         return ResponseEntity.noContent().build();
     }
+
+    /** 逐轮对话记录：按题目分组，每轮含问题、原话、用时与覆盖率，复盘与申诉用。 */
+    @GetMapping("/{id}/transcript")
+    public Map<String, Object> transcript(@PathVariable String id, HttpServletRequest http) {
+        return service.transcript(id, uid(http));
+    }
+
+    /** 审计卡导出：服务端生成 markdown 文本，与前端审计卡同口径。 */
+    @GetMapping("/{id}/export")
+    public Map<String, Object> export(@PathVariable String id, HttpServletRequest http) {
+        return service.exportCard(id, uid(http));
+    }
 }

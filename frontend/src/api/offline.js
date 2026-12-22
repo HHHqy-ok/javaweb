@@ -1536,6 +1536,38 @@ export const offlineApi = {
     throw fail('在线体验版暂不含面试官模式，请使用可运行系统体验', 403)
   },
 
+  // v1.9 新增模块：在线体验版给出明确提示而非静默失败
+  mistakesSync: async () => {
+    throw fail('在线体验版暂不含错题本，请使用可运行系统体验', 403)
+  },
+  mistakesList: async () => {
+    throw fail('在线体验版暂不含错题本，请使用可运行系统体验', 403)
+  },
+  mistakesSummary: async () => {
+    throw fail('在线体验版暂不含错题本，请使用可运行系统体验', 403)
+  },
+  mistakesMaster: async () => {
+    throw fail('在线体验版暂不含错题本，请使用可运行系统体验', 403)
+  },
+  goalsSave: async () => {
+    throw fail('在线体验版暂不含训练目标，请使用可运行系统体验', 403)
+  },
+  goalsList: async () => [],
+  goalsProgress: async () => ({ goals: 0, achieved: 0, avgSessionsPct: 0 }),
+  goalsDelete: async () => { throw fail('在线体验版暂不含训练目标', 403) },
+  notesAdd: async () => { throw fail('在线体验版暂不含学习笔记', 403) },
+  notesList: async () => ({ items: [], total: 0 }),
+  notesDelete: async () => { throw fail('在线体验版暂不含学习笔记', 403) },
+  checkin: async () => ({ today: '', checkedToday: false, already: true, streak: 0, total: 0, days: [] }),
+  checkinStatus: async () => ({ today: '', checkedToday: false, already: true, streak: 0, total: 0, days: [] }),
+  changePassword: async () => { throw fail('在线体验版暂不支持改密码', 403) },
+  transcript: async () => { throw fail('在线体验版暂不含逐轮对话', 403) },
+  exportCard: async () => { throw fail('在线体验版暂不含导出，请使用可运行系统体验', 403) },
+  feedbackSubmit: async () => { throw fail('在线体验版暂不含反馈提交', 403) },
+  adminFeedback: async () => { throw fail('在线体验版不含反馈管理', 403) },
+  adminDims: async () => { throw fail('在线体验版不含管理员汇总', 403) },
+  adminGoals: async () => { throw fail('在线体验版不含管理员汇总', 403) },
+
   // 选岗追问：离线版用本地知识库 + 固定规则话术兜底
   adviceAsk: async (payload = {}) => {
     const q = String(payload?.question || '').trim()

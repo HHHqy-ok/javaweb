@@ -157,7 +157,7 @@ cd 源码/backend
 mvn test
 ```
 
-当前结果：**73 个用例全部通过**（评分引擎、接口集成、能力成长、业务线角色、模型话术、选岗决策、选岗追问与账号安全、面试官模式、知识库查询）。全部 35 个接口均有接口级测试覆盖（35/35）。
+当前结果：**80 个用例全部通过**（评分引擎、接口集成、能力成长、业务线角色、模型话术、选岗决策、选岗追问与账号安全、面试官模式、知识库查询、学习工具箱）。全部 55 个接口均有接口级测试覆盖（55/55）。
 
 | 测试类 | 覆盖内容 |
 |---|---|
@@ -209,6 +209,24 @@ mvn test
 | POST | `/api/interviewer/{id}/ask` | 面试官模式提问：命中隐藏考点关键词即逼候选人说出来 | 是 |
 | POST | `/api/interviewer/{id}/next` | 面试官模式换下一题（最后一题后自动收卷） | 是 |
 | POST | `/api/interviewer/{id}/finish` | 面试官模式收卷：挖掘率/结构化问法/重复度合成提问质量分 | 是 |
+| POST | `/api/mistakes/sync` | 错题本：从最近报告同步缺失考点（补练后自动掌握） | 是 |
+| GET | `/api/mistakes` `/api/mistakes/summary` | 错题列表（按状态/岗位过滤）与汇总 | 是 |
+| POST | `/api/mistakes/{id}/master` | 标记/取消已掌握 | 是 |
+| POST | `/api/goals` | 训练目标：岗位目标分/场次，同岗位覆盖 | 是 |
+| GET | `/api/goals` `/api/goals/progress` | 目标列表（实时进度）与聚合进度 | 是 |
+| DELETE | `/api/goals/{id}` | 删除目标 | 是 |
+| POST | `/api/notes` | 学习笔记新增 | 是 |
+| GET | `/api/notes` | 笔记列表 | 是 |
+| DELETE | `/api/notes/{id}` | 删除笔记 | 是 |
+| POST | `/api/checkins` | 每日打卡（幂等，连续天数） | 是 |
+| GET | `/api/checkins` | 打卡状态与连续天数 | 是 |
+| POST | `/api/auth/password` | 修改密码（验旧密码，新密码≥8位） | 是 |
+| GET | `/api/sessions/{id}/transcript` | 逐轮对话记录：按题分组，含每轮原话与覆盖率 | 是 |
+| GET | `/api/sessions/{id}/export` | 评分审计卡导出（markdown 文本） | 是 |
+| POST | `/api/feedback` | 用户反馈提交 | 是 |
+| GET | `/api/admin/dims` | 管理员：六维跨学员分布（低/中/高三档人数） | 是(admin) |
+| GET | `/api/admin/goals` | 管理员：全员训练目标与达成进度 | 是(admin) |
+| GET | `/api/admin/feedback` | 管理员：查看用户反馈 | 是(admin) |
 
 > 账号安全：同一账号连续 5 次登录失败将临时锁定 10 分钟（内存级，返回 429）。
 

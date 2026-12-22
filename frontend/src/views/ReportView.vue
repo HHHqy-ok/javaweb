@@ -170,6 +170,31 @@
 
       <section class="sec">
         <div class="sec-head">
+          <div>
+            <h2>逐轮对话复盘</h2>
+            <p>当时的原话按题目分组保留，追问的每一轮都在——复盘时直接对着自己的话改。</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" :disabled="transLoading || !!transcript" @click="loadTranscript">
+            {{ transLoading ? '正在读取…' : transcript ? '已加载' : '展开逐轮对话' }}
+          </button>
+        </div>
+        <p v-if="transError" class="muted">{{ transError }}</p>
+        <div v-if="transcript" class="card tr-card">
+          <details v-for="q in transcript.questions" :key="q.qid" class="tr-q">
+            <summary><b>{{ q.q }}</b><em>{{ q.rounds.length }} 轮</em></summary>
+            <div v-for="r in q.rounds" :key="r.round" class="tr-round">
+              <span class="tr-r">{{ r.round === 0 ? '首答' : `追问 ${r.round}` }}</span>
+              <div>
+                <p class="tr-a">“{{ r.answer }}”</p>
+                <p class="tr-m">覆盖 {{ r.cov ?? '—' }}%<template v-if="r.missing?.length"> · 缺失：{{ r.missing.join('、') }}</template></p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-head">
           <h2>七天提升计划</h2>
           <p>按本场最弱的两个维度生成：<b>{{ rep.plan.focus.join(' / ') }}</b>。</p>
         </div>
@@ -369,6 +394,24 @@ function print() {
   window.print()
 }
 
+/* 逐轮对话：按需加载，复盘时能直接引用当时的原话 */
+const transcript = ref(null)
+const transLoading = ref(false)
+const transError = ref('')
+
+async function loadTranscript() {
+  if (transcript.value || transLoading.value) return
+  transLoading.value = true
+  transError.value = ''
+  try {
+    transcript.value = await api.transcript(route.params.id)
+  } catch (e) {
+    transError.value = e.message
+  } finally {
+    transLoading.value = false
+  }
+}
+
 /** 本场最低两维，用于按钮文案，和后端组卷口径一致。 */
 const focusText = computed(() => {
   const rank = rep.value?.dimRank || []
@@ -448,4 +491,15 @@ onMounted(async () => {
 .ac-foot{margin-top:10px;font-size:12.5px;color:var(--muted)}
 @media (max-width:760px){.ac-dims{grid-template-columns:1fr 1fr}}
 @media print{.audit-card{box-shadow:none}}
+
+/* 逐轮对话复盘 */
+.tr-card { padding: 8px 20px; }
+.tr-q { border-bottom: 1px solid var(--line-2); padding: 12px 0; }
+.tr-q:last-child { border-bottom: none; }
+.tr-q summary { cursor: pointer; display: flex; gap: 12px; align-items: baseline; font-size: 14px; }
+.tr-q summary em { font-style: normal; font-size: 12px; color: var(--muted); }
+.tr-round { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 10px 0 0 8px; }
+.tr-r { font-size: 12px; color: var(--muted); padding-top: 3px; }
+.tr-a { font-size: 13.5px; color: var(--ink-2); line-height: 1.7; }
+.tr-m { font-size: 12px; color: var(--muted); margin-top: 4px; }
 </style>

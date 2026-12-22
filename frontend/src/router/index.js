@@ -12,6 +12,7 @@ const routes = [
   { path: '/bank', name: 'bank', component: () => import('../views/BankView.vue') },
   { path: '/room/:id', name: 'room', component: () => import('../views/RoomView.vue'), meta: { dark: true } },
   { path: '/interviewer', name: 'interviewer', component: () => import('../views/InterviewerView.vue') },
+  { path: '/mistakes', name: 'mistakes', component: () => import('../views/MistakesView.vue') },
   { path: '/report/:id', name: 'report', component: () => import('../views/ReportView.vue') },
   { path: '/history', name: 'history', component: () => import('../views/HistoryView.vue') },
   { path: '/stats', name: 'stats', component: () => import('../views/StatsView.vue') },
