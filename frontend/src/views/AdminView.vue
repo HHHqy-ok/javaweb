@@ -93,6 +93,26 @@
             </table>
           </div>
         </section>
+
+        <section class="panel" v-if="!loading">
+          <h3 class="ph"><span>06</span>用户管理</h3>
+          <p class="ph-note">全部账号及训练概况，按完成场次降序——运营方据此判断平台使用情况与谁需要跟进辅导。</p>
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>账号</th><th>昵称</th><th>角色</th><th>业务线</th><th>注册时间</th><th>最近登录</th><th>场次</th><th>最高分</th><th>平均分</th></tr></thead>
+              <tbody>
+                <tr v-for="u in users" :key="u.id">
+                  <td>{{ u.username }}</td><td>{{ u.nickname || '—' }}</td>
+                  <td><span class="role" :class="u.role">{{ u.role === 'admin' ? '管理员' : '学员' }}</span></td>
+                  <td>{{ bizName(u.bizLine) }}</td>
+                  <td>{{ shortTime(u.createdAt) }}</td><td>{{ u.lastLoginAt ? shortTime(u.lastLoginAt) : '从未登录' }}</td>
+                  <td>{{ u.sessionCount }}</td><td>{{ u.best || '—' }}</td><td>{{ u.avg || '—' }}</td>
+                </tr>
+                <tr v-if="!users.length"><td colspan="9" class="empty">暂无账号</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </template>
     </div>
   </div>
@@ -109,6 +129,7 @@ const router = useRouter()
 const biz = ref('all')
 const ov = ref({})
 const rows = ref([])
+const users = ref([])
 const loading = ref(true)
 const denied = ref(false)
 const error = ref('')
@@ -138,6 +159,11 @@ function sourceName(s) {
 function levelName(l) {
   return { basic: '基础', standard: '标准', pressure: '压力' }[l] || l || '—'
 }
+function shortTime(ts) {
+  if (!ts) return '—'
+  const d = new Date(ts)
+  return `${d.getMonth() + 1}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
 
 async function load() {
   if (OFFLINE) {
@@ -153,12 +179,14 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [o, s] = await Promise.all([
+    const [o, s, u] = await Promise.all([
       api.adminOverview(biz.value),
-      api.adminSessions(biz.value, 30)
+      api.adminSessions(biz.value, 30),
+      api.adminUsers()
     ])
     ov.value = o
     rows.value = s.items || []
+    users.value = u.items || []
   } catch (e) {
     error.value = e?.message || '读取汇总失败'
   } finally {
@@ -213,5 +241,9 @@ h1 { margin: 10px 0 14px; font-size: 34px; }
 .grid th, .grid td { border-bottom: 1px solid #edf1f5; padding: 10px 8px; text-align: left; }
 .grid th { background: #faf7fd; color: #5b2a80; font-weight: 600; }
 .empty { color: #96a3b4; text-align: center; padding: 20px; }
+.ph-note { margin: -8px 0 14px; font-size: 12.5px; color: #8895a6; }
+.role { border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.role.admin { background: #f3e9fb; color: #6d3b8e; border: 1px solid #d9c4ec; }
+.role.student { background: #edf2fe; color: #2b5ce6; border: 1px solid #c9d8fb; }
 @media (max-width: 760px) { .two-col { grid-template-columns: 1fr; } }
 </style>
