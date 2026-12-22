@@ -48,7 +48,7 @@
       </div>
     </section>
 
-    <section v-if="checkin || goals.length || goalShow" class="sec study-sec">
+    <section class="sec study-sec">
       <div class="study-grid">
         <div class="card study-card">
           <div class="sc-head">
@@ -66,15 +66,18 @@
             <button class="tiny-btn" @click="goalShow = !goalShow">{{ goalShow ? '收起' : '设个目标' }}</button>
           </div>
           <div v-if="goals.length" class="g-list">
-            <div v-for="g in goals" :key="g.id" class="g-row">
-              <div>
-                <b>{{ g.positionName }}</b>
-                <span>目标 {{ g.targetScore }} 分 / {{ g.targetSessions }} 场</span>
+            <template v-for="g in goals" :key="g.id">
+              <div class="g-row">
+                <div>
+                  <b>{{ g.positionName }}</b>
+                  <span>目标 {{ g.targetScore }} 分 / {{ g.targetSessions }} 场</span>
+                </div>
+                <div class="g-bar"><i :style="{ width: `${g.sessionsPct}%` }" /></div>
+                <em>{{ g.sessions }}/{{ g.targetSessions }} 场{{ g.achieved ? ' · 已达成 ✓' : '' }}</em>
+                <button class="tiny-btn del" @click="delGoal(g.id)">删</button>
               </div>
-              <div class="g-bar"><i :style="{ width: `${g.sessionsPct}%` }" /></div>
-              <em>{{ g.sessions }}/{{ g.targetSessions }} 场{{ g.achieved ? ' · 已达成 ✓' : '' }}</em>
-              <button class="tiny-btn del" @click="delGoal(g.id)">删</button>
-            </div>
+              <div v-if="g.remindMsg" class="g-remind">📣 管理员提醒：{{ g.remindMsg }}</div>
+            </template>
           </div>
           <p v-else class="sc-hint">还没定目标——定一个，进度条会推着你练。</p>
           <div v-if="goalShow" class="g-form">
@@ -87,6 +90,26 @@
             <button class="btn btn-primary btn-sm" :disabled="!gPos || gSaving" @click="saveGoal">保存</button>
           </div>
           <p v-if="gErr" class="sc-err">{{ gErr }}</p>
+        </div>
+        <div class="card study-card">
+          <div class="sc-head"><b>意见反馈</b><em>管理员会在这里回复你</em></div>
+          <textarea v-model="fbText" class="fb-input" rows="2" maxlength="1000"
+                    placeholder="用着哪里不顺、想要什么功能？写给我们"></textarea>
+          <div class="fb-actions">
+            <input v-model="fbContact" class="fb-contact" maxlength="60" placeholder="联系方式（选填）" />
+            <button class="btn btn-primary btn-sm" :disabled="!fbText.trim() || fbSaving" @click="submitFeedback">
+              {{ fbSaving ? '提交中…' : '提交反馈' }}
+            </button>
+          </div>
+          <p v-if="fbMsg" class="fb-ok">{{ fbMsg }}</p>
+          <div v-if="myFb.length" class="fb-list">
+            <div v-for="f in myFb" :key="f.id" class="fb-row">
+              <span class="fb-txt">{{ f.content }}</span>
+              <em :class="f.status === 'WAITING' ? 'wait' : 'done'">
+                {{ f.status === 'DONE' ? '已处理' : f.status === 'IGNORED' ? '已忽略' : '处理中' }}</em>
+              <p v-if="f.reply" class="fb-reply">↳ {{ f.reply }}</p>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -234,6 +257,34 @@ const gErr = ref('')
 const checkin = ref(null)
 const checking = ref(false)
 
+/* 意见反馈：提交 + 查看处理结果 */
+const fbText = ref('')
+const fbContact = ref('')
+const fbSaving = ref(false)
+const fbMsg = ref('')
+const myFb = ref([])
+
+async function submitFeedback() {
+  if (!fbText.value.trim() || fbSaving.value) return
+  fbSaving.value = true
+  fbMsg.value = ''
+  try {
+    await api.feedbackSubmit({ content: fbText.value.trim(), contact: fbContact.value.trim() })
+    fbText.value = ''
+    fbContact.value = ''
+    fbMsg.value = '已提交，管理员处理后会在下方显示回复'
+    await loadFeedback()
+  } catch (e) {
+    fbMsg.value = e?.message || '提交失败'
+  } finally {
+    fbSaving.value = false
+  }
+}
+
+async function loadFeedback() {
+  try { myFb.value = await api.myFeedback() } catch { /* 离线版无反馈 */ }
+}
+
 async function loadStudy() {
   try {
     const [g, p, c] = await Promise.all([api.goalsList(), api.goalsProgress(), api.checkinStatus()])
@@ -241,6 +292,7 @@ async function loadStudy() {
     goalProg.value = p
     checkin.value = c
   } catch { /* 未登录或离线版：静默隐藏卡片 */ }
+  loadFeedback()
 }
 
 async function saveGoal() {
@@ -387,6 +439,19 @@ onMounted(load)
 .tiny-btn.del { color: var(--red); background: transparent; }
 .g-list { display: flex; flex-direction: column; gap: 10px; }
 .g-row { display: grid; grid-template-columns: 1fr 90px auto auto; gap: 10px; align-items: center; font-size: 12.5px; }
+.g-remind { grid-column: 1 / -1; margin: 2px 0 6px; background: #fff7e6; border: 1px solid #ffd7a8; color: #9a5b00; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+.fb-input { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; resize: vertical; font-family: inherit; }
+.fb-input:focus { outline: none; border-color: var(--primary); }
+.fb-actions { display: flex; gap: 8px; margin-top: 8px; }
+.fb-contact { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; }
+.fb-ok { margin: 8px 0 0; font-size: 12px; color: #0e9f6e; }
+.fb-list { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.fb-row { margin-bottom: 8px; font-size: 12px; }
+.fb-txt { color: var(--ink-2); display: inline-block; max-width: 78%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.fb-row em { font-style: normal; margin-left: 8px; white-space: nowrap; }
+.fb-row em.wait { color: #b26b00; }
+.fb-row em.done { color: #0e9f6e; }
+.fb-reply { margin: 4px 0 0; color: #5b2a80; font-size: 12px; }
 .g-row b { display: block; font-size: 13px; }
 .g-row span { color: var(--muted); }
 .g-row em { font-style: normal; color: var(--ink-2); white-space: nowrap; }

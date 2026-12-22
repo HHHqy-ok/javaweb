@@ -37,6 +37,12 @@ public class FeedbackController {
         return feedback.listForAdmin((UserEntity) http.getAttribute("user"));
     }
 
+    /** 学员查看自己提交的反馈与处理结果。 */
+    @GetMapping("/feedback/mine")
+    public List<Map<String, Object>> mine(HttpServletRequest http) {
+        return feedback.mine((String) http.getAttribute("uid"));
+    }
+
     private static String uid(HttpServletRequest req) {
         return (String) req.getAttribute("uid");
     }

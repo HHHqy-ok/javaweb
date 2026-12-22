@@ -152,9 +152,25 @@ public class AuthService {
         }
         loginFails.remove(name);
 
+        // 停用账号在密码校验之后统一拒绝（避免向攻击者泄露账号是否被停用）。
+        if (!u.isEnabled()) throw ApiException.forbidden("账号已被管理员停用，如有疑问请联系管理员");
+
         u.setLastLoginAt(now);
         users.save(u);
         return issue(u);
+    }
+
+    /** 管理员重置学员密码：生成新盐与派生值，返回临时明文密码（仅此一次可见）。 */
+    @Transactional
+    public String adminResetPassword(UserEntity target, String rawPassword) {
+        if (rawPassword == null || rawPassword.length() < 8 || rawPassword.length() > 64) {
+            throw ApiException.badRequest("临时密码须为 8-64 位");
+        }
+        String salt = newSalt();
+        target.setSalt(salt);
+        target.setPasswordHash(derive(rawPassword, salt));
+        users.save(target);
+        return rawPassword;
     }
 
     private void recordLoginFail(String name, long now) {

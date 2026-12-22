@@ -30,9 +30,15 @@ public class FeedbackEntity {
 
     private long createdAt;
 
-    /** WAITING / DONE */
+    /** WAITING / DONE / IGNORED */
     @Column(nullable = false, length = 10)
     private String status = "WAITING";
+
+    /** 管理员的处理意见（处理时填写，学员端可见）。 */
+    @Column(columnDefinition = "text")
+    private String reply;
+
+    private Long handledAt;
 
     public Long getId() { return id; }
     public String getOwnerId() { return ownerId; }
@@ -45,4 +51,8 @@ public class FeedbackEntity {
     public void setCreatedAt(long v) { createdAt = v; }
     public String getStatus() { return status; }
     public void setStatus(String v) { status = v; }
+    public String getReply() { return reply; }
+    public void setReply(String v) { reply = v; }
+    public Long getHandledAt() { return handledAt; }
+    public void setHandledAt(Long v) { handledAt = v; }
 }

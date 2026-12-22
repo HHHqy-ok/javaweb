@@ -3,15 +3,20 @@ package com.mocklens.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mocklens.common.ApiException;
+import com.mocklens.domain.AuditEntity;
+import com.mocklens.domain.GoalEntity;
 import com.mocklens.domain.SessionEntity;
 import com.mocklens.domain.UserEntity;
 import com.mocklens.kb.Kb;
 import com.mocklens.kb.KnowledgeBaseService;
+import com.mocklens.repo.AuditRepository;
+import com.mocklens.repo.GoalRepository;
 import com.mocklens.repo.SessionRepository;
 import com.mocklens.repo.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.util.*;
 
 /**
@@ -29,14 +34,22 @@ public class AdminService {
     private final UserRepository users;
     private final KnowledgeBaseService kb;
     private final ObjectMapper mapper;
+    private final AuditService audit;
+    private final GoalRepository goals;
+    private final AuthService authService;
+    private final SecureRandom random = new SecureRandom();
     private GoalService goalService;
 
     public AdminService(SessionRepository sessions, UserRepository users,
-                        KnowledgeBaseService kb, ObjectMapper mapper) {
+                        KnowledgeBaseService kb, ObjectMapper mapper,
+                        AuditService audit, GoalRepository goals, AuthService authService) {
         this.sessions = sessions;
         this.users = users;
         this.kb = kb;
         this.mapper = mapper;
+        this.audit = audit;
+        this.goals = goals;
+        this.authService = authService;
     }
 
     /** 注入 GoalService（避免与 GoalService 依赖本类的循环，用 setter）。 */
@@ -176,6 +189,7 @@ public class AdminService {
             m.put("bizLine", nz(u.getBizLine()));
             m.put("createdAt", u.getCreatedAt());
             m.put("lastLoginAt", u.getLastLoginAt());
+            m.put("enabled", u.isEnabled());
             m.put("sessionCount", fin.size());
             m.put("best", best);
             m.put("avg", fin.isEmpty() ? 0 : Math.round(sum * 1f / fin.size()));
@@ -190,6 +204,185 @@ public class AdminService {
         out.put("adminCount", allUsers.stream().filter(u -> "admin".equals(u.getRole())).count());
         out.put("generatedAt", System.currentTimeMillis());
         return out;
+    }
+
+    /* ============================================================
+       v2.0 新增：账号治理 / 目标督办 / 审计 / CSV 导出
+       ============================================================ */
+
+    /** 停用或启用账号。不能操作自己，不能停用管理员（防锁死）。停用即时生效。 */
+    @Transactional
+    public Map<String, Object> setUserStatus(UserEntity caller, String id, boolean enabled) {
+        requireAdmin(caller);
+        UserEntity target = users.findById(id)
+                .orElseThrow(() -> ApiException.notFound("账号不存在"));
+        if (target.getId().equals(caller.getId())) {
+            throw ApiException.badRequest("不能停用或启用自己的账号");
+        }
+        if ("admin".equals(target.getRole())) {
+            throw ApiException.badRequest("管理员账号不允许停用");
+        }
+        target.setEnabled(enabled);
+        users.save(target);
+        audit.log(caller, enabled ? "USER_ENABLE" : "USER_DISABLE",
+                target.getUsername(), enabled ? "启用账号" : "停用账号（登录与已有令牌即时失效）");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", target.getId());
+        out.put("username", target.getUsername());
+        out.put("enabled", target.isEnabled());
+        out.put("message", enabled ? "账号已启用" : "账号已停用，该学员将无法登录");
+        return out;
+    }
+
+    /** 管理员重置学员密码：生成 10 位临时密码，仅返回一次，由管理员线下转交。 */
+    @Transactional
+    public Map<String, Object> resetPassword(UserEntity caller, String id) {
+        requireAdmin(caller);
+        UserEntity target = users.findById(id)
+                .orElseThrow(() -> ApiException.notFound("账号不存在"));
+        if ("admin".equals(target.getRole())) {
+            throw ApiException.badRequest("管理员账号不在此重置密码");
+        }
+        String raw = genTempPassword();
+        authService.adminResetPassword(target, raw);
+        audit.log(caller, "USER_RESET_PWD", target.getUsername(), "重置为临时密码（明文不落库不审计）");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("username", target.getUsername());
+        out.put("tempPassword", raw);
+        out.put("message", "密码已重置，请将临时密码转交给学员，其登录后可自行修改");
+        return out;
+    }
+
+    /** 目标督办：给学员的某条训练目标下发提醒，学员端目标卡上展示。 */
+    @Transactional
+    public Map<String, Object> remindGoal(UserEntity caller, Long goalId, String message) {
+        requireAdmin(caller);
+        if (message == null || message.isBlank()) throw ApiException.badRequest("提醒内容不能为空");
+        if (message.length() > 200) throw ApiException.badRequest("提醒最多 200 字");
+        GoalEntity g = goals.findById(goalId)
+                .orElseThrow(() -> ApiException.notFound("目标不存在"));
+        g.setRemindMsg(message.trim());
+        g.setRemindAt(System.currentTimeMillis());
+        goals.save(g);
+        String ownerNick = users.findById(g.getOwnerId()).map(UserEntity::getNickname).orElse("已注销");
+        audit.log(caller, "GOAL_REMIND", ownerNick + " / " + posName(g.getPositionId()), message.trim());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", g.getId());
+        out.put("remindMsg", g.getRemindMsg());
+        out.put("remindAt", g.getRemindAt());
+        out.put("message", "提醒已下发，学员将在其首页目标卡上看到");
+        return out;
+    }
+
+    /** 场次明细导出 CSV（UTF-8 BOM，Excel 直接打开不乱码）。 */
+    @Transactional(readOnly = true)
+    public byte[] sessionsCsv(UserEntity caller, String bizFilter) {
+        requireAdmin(caller);
+        List<SessionEntity> rows = sessions.findAllByOrderByStartedAtDesc().stream()
+                .filter(s -> "FINISHED".equals(s.getStatus()))
+                .filter(s -> bizFilter == null || bizFilter.isBlank() || bizFilter.equals("all")
+                        || bizFilter.equals(nz(s.getBizLine())))
+                .toList();
+        StringBuilder sb = new StringBuilder();
+        sb.append("学员,岗位,业务线,来源,强度,总分,等级,结束时间\n");
+        java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm");
+        for (SessionEntity s : rows) {
+            String nick = users.findById(s.getOwnerId()).map(UserEntity::getNickname).orElse("已注销");
+            String ended = s.getEndedAt() == null ? "" : fmt.format(new java.util.Date(s.getEndedAt()));
+            sb.append(csv(nick)).append(',')
+              .append(csv(posName(s.getPositionId()))).append(',')
+              .append(csv(bizName(nz(s.getBizLine())))).append(',')
+              .append(csv(nz(s.getSource()))).append(',')
+              .append(csv(nz(s.getLevel()))).append(',')
+              .append(s.getTotal() == null ? "" : s.getTotal()).append(',')
+              .append(csv(s.getGrade())).append(',')
+              .append(csv(ended)).append('\n');
+        }
+        audit.log(caller, "CSV_EXPORT", "sessions", "导出场次明细 " + rows.size() + " 行");
+        return withBom(sb.toString());
+    }
+
+    /** 用户列表导出 CSV。 */
+    @Transactional(readOnly = true)
+    public byte[] usersCsv(UserEntity caller) {
+        requireAdmin(caller);
+        List<UserEntity> allUsers = users.findAll();
+        Map<String, List<SessionEntity>> byOwner = new LinkedHashMap<>();
+        for (SessionEntity s : sessions.findAllByOrderByStartedAtDesc()) {
+            if (s.getOwnerId() != null) byOwner.computeIfAbsent(s.getOwnerId(), k -> new ArrayList<>()).add(s);
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("账号,昵称,角色,业务线,状态,注册时间,最近登录,完成场次,最高分,平均分\n");
+        java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm");
+        for (UserEntity u : allUsers) {
+            List<SessionEntity> fin = byOwner.getOrDefault(u.getId(), List.of()).stream()
+                    .filter(s -> "FINISHED".equals(s.getStatus())).toList();
+            int best = 0, sum = 0;
+            for (SessionEntity s : fin) {
+                int t = s.getTotal() == null ? 0 : s.getTotal();
+                sum += t;
+                best = Math.max(best, t);
+            }
+            sb.append(csv(u.getUsername())).append(',')
+              .append(csv(u.getNickname())).append(',')
+              .append(csv("admin".equals(u.getRole()) ? "管理员" : "学员")).append(',')
+              .append(csv(bizName(nz(u.getBizLine())))).append(',')
+              .append(csv(u.isEnabled() ? "正常" : "已停用")).append(',')
+              .append(csv(fmt.format(new java.util.Date(u.getCreatedAt())))).append(',')
+              .append(csv(u.getLastLoginAt() == null ? "从未登录" : fmt.format(new java.util.Date(u.getLastLoginAt())))).append(',')
+              .append(fin.size()).append(',')
+              .append(best).append(',')
+              .append(fin.isEmpty() ? 0 : Math.round(sum * 1f / fin.size())).append('\n');
+        }
+        audit.log(caller, "CSV_EXPORT", "users", "导出用户列表 " + allUsers.size() + " 行");
+        return withBom(sb.toString());
+    }
+
+    private byte[] withBom(String csv) {
+        byte[] body = csv.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] bom = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
+        byte[] out = new byte[bom.length + body.length];
+        System.arraycopy(bom, 0, out, 0, bom.length);
+        System.arraycopy(body, 0, out, bom.length, body.length);
+        return out;
+    }
+
+    /** CSV 字段转义：含逗号/引号/换行时加引号。 */
+    private static String csv(String v) {
+        if (v == null) return "";
+        if (v.contains(",") || v.contains("\"") || v.contains("\n")) {
+            return '"' + v.replace("\"", "\"\"") + '"';
+        }
+        return v;
+    }
+
+    private String bizName(String id) {
+        return switch (id) {
+            case "campus" -> "校园实训";
+            case "enterprise" -> "企业招聘";
+            case "personal" -> "个人练习";
+            default -> id;
+        };
+    }
+
+    /** 临时密码：10 位，保证含大写、小写与数字。 */
+    private String genTempPassword() {
+        String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        String lower = "abcdefghijkmnpqrstuvwxyz";
+        String digit = "23456789";
+        String all = upper + lower + digit;
+        StringBuilder sb = new StringBuilder();
+        sb.append(upper.charAt(random.nextInt(upper.length())));
+        sb.append(lower.charAt(random.nextInt(lower.length())));
+        sb.append(digit.charAt(random.nextInt(digit.length())));
+        for (int i = 0; i < 7; i++) sb.append(all.charAt(random.nextInt(all.length())));
+        // 打乱顺序避免前三位固定
+        List<Character> cs = new ArrayList<>();
+        for (char c : sb.toString().toCharArray()) cs.add(c);
+        Collections.shuffle(cs, random);
+        StringBuilder out = new StringBuilder();
+        for (char c : cs) out.append(c);
+        return out.toString();
     }
 
     private void requireAdmin(UserEntity u) {

@@ -36,6 +36,12 @@ public class GoalEntity {
 
     private long createdAt;
 
+    /** 管理员督办提醒：内容 + 时间，学员端目标卡上展示。 */
+    @Column(length = 200)
+    private String remindMsg;
+
+    private Long remindAt;
+
     public Long getId() { return id; }
     public String getOwnerId() { return ownerId; }
     public void setOwnerId(String v) { ownerId = v; }
@@ -49,4 +55,9 @@ public class GoalEntity {
     public void setDeadlineDays(Integer v) { deadlineDays = v; }
     public long getCreatedAt() { return createdAt; }
     public void setCreatedAt(long v) { createdAt = v; }
+
+    public String getRemindMsg() { return remindMsg; }
+    public void setRemindMsg(String v) { remindMsg = v; }
+    public Long getRemindAt() { return remindAt; }
+    public void setRemindAt(Long v) { remindAt = v; }
 }

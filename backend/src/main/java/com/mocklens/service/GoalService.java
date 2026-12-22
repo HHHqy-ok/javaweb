@@ -138,6 +138,8 @@ public class GoalService {
         m.put("targetSessions", g.getTargetSessions());
         m.put("deadlineDays", g.getDeadlineDays());
         m.put("createdAt", g.getCreatedAt());
+        m.put("remindMsg", g.getRemindMsg());
+        m.put("remindAt", g.getRemindAt());
         m.put("sessions", stats.get("sessions"));
         m.put("best", stats.get("best"));
         m.put("avg", stats.get("avg"));

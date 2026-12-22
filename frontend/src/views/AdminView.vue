@@ -14,7 +14,7 @@
       <div v-if="denied" class="denied">当前账号不是管理员，无法查看此页。</div>
       <div v-else-if="error" class="denied">{{ error }}</div>
       <template v-else>
-        <!-- 标签页导航：数据总览 / 场次明细 / 用户管理 -->
+        <!-- 标签页导航：数据总览 / 场次明细 / 用户管理 / 目标督办 / 反馈处理 / 审计日志 -->
         <div class="tabs">
           <button v-for="t in tabs" :key="t.v" :class="{ on: tab === t.v }" @click="switchTab(t.v)">{{ t.t }}</button>
         </div>
@@ -84,7 +84,10 @@
         </template>
 
         <section class="panel" v-else-if="tab === 'sessions' && !loading">
-          <h3 class="ph"><span>05</span>最近场次明细</h3>
+          <div class="ph-row">
+            <h3 class="ph"><span>05</span>最近场次明细</h3>
+            <button class="detail-btn" @click="exportCsv('sessions')">导出 CSV</button>
+          </div>
           <div class="table-scroll">
             <table class="grid">
               <thead><tr><th>学员</th><th>岗位</th><th>业务线</th><th>来源</th><th>强度</th><th>总分</th><th>等级</th><th>操作</th></tr></thead>
@@ -147,19 +150,108 @@
         </section>
 
         <section class="panel" v-else-if="tab === 'users' && !loading">
-          <h3 class="ph"><span>06</span>用户管理</h3>
+          <div class="ph-row">
+            <h3 class="ph"><span>06</span>用户管理</h3>
+            <button class="detail-btn" @click="exportCsv('users')">导出 CSV</button>
+          </div>
           <div class="table-scroll">
             <table class="grid">
-              <thead><tr><th>账号</th><th>昵称</th><th>角色</th><th>业务线</th><th>注册时间</th><th>最近登录</th><th>场次</th><th>最高分</th><th>平均分</th></tr></thead>
+              <thead><tr><th>账号</th><th>昵称</th><th>角色</th><th>业务线</th><th>状态</th><th>注册时间</th><th>最近登录</th><th>场次</th><th>最高分</th><th>平均分</th><th>操作</th></tr></thead>
               <tbody>
                 <tr v-for="u in users" :key="u.id">
                   <td>{{ u.username }}</td><td>{{ u.nickname || '—' }}</td>
                   <td><span class="role" :class="u.role">{{ u.role === 'admin' ? '管理员' : '学员' }}</span></td>
                   <td>{{ bizName(u.bizLine) }}</td>
+                  <td><span class="role" :class="u.enabled === false ? 'off' : 'on'">{{ u.enabled === false ? '已停用' : '正常' }}</span></td>
                   <td>{{ shortTime(u.createdAt) }}</td><td>{{ u.lastLoginAt ? shortTime(u.lastLoginAt) : '从未登录' }}</td>
                   <td>{{ u.sessionCount }}</td><td>{{ u.best || '—' }}</td><td>{{ u.avg || '—' }}</td>
+                  <td class="ops">
+                    <template v-if="u.role !== 'admin'">
+                      <button class="detail-btn" @click="toggleUser(u)">{{ u.enabled === false ? '启用' : '停用' }}</button>
+                      <button class="detail-btn" @click="resetPwd(u)">重置密码</button>
+                    </template>
+                    <span v-else class="op-none">—</span>
+                  </td>
                 </tr>
-                <tr v-if="!users.length"><td colspan="9" class="empty">暂无账号</td></tr>
+                <tr v-if="!users.length"><td colspan="11" class="empty">暂无账号</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 目标督办 -->
+        <section class="panel" v-else-if="tab === 'goals' && !loading">
+          <h3 class="ph"><span>07</span>目标督办</h3>
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>学员</th><th>目标岗位</th><th>目标分</th><th>目标场次</th><th>当前场次</th><th>最高分</th><th>场次进度</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody>
+                <template v-for="g in goals" :key="g.id">
+                  <tr>
+                    <td>{{ g.ownerNickname }}</td>
+                    <td>{{ g.positionName }}</td>
+                    <td>{{ g.targetScore }}</td><td>{{ g.targetSessions }}</td>
+                    <td>{{ g.sessions }}</td><td>{{ g.best || '—' }}</td>
+                    <td>{{ g.sessionsPct }}%</td>
+                    <td><span class="role" :class="g.behind ? 'off' : 'on'">{{ g.achieved ? '已达成' : g.behind ? '进度落后' : '推进中' }}</span></td>
+                    <td class="ops"><button class="detail-btn" @click="remindFor = remindFor === g.id ? null : g.id">
+                      {{ remindFor === g.id ? '取消' : '督办提醒' }}</button></td>
+                  </tr>
+                  <tr v-if="remindFor === g.id" class="inline-editor">
+                    <td colspan="9">
+                      <div class="ed-row">
+                        <input v-model="remindMsg" class="ed-input" maxlength="200"
+                               placeholder="给这位学员写一句督办提醒（如：本周至少完成 2 场，进度落后了）" />
+                        <button class="detail-btn ed-ok" @click="sendRemind(g)">下发提醒</button>
+                      </div>
+                      <small v-if="g.remindMsg" class="ed-note">上次提醒（{{ shortTime(g.remindAt) }}）：{{ g.remindMsg }}</small>
+                    </td>
+                  </tr>
+                </template>
+                <tr v-if="!goals.length"><td colspan="9" class="empty">暂无学员目标</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 反馈处理 -->
+        <section class="panel" v-else-if="tab === 'feedback' && !loading">
+          <h3 class="ph"><span>08</span>反馈处理</h3>
+          <div v-if="!feedback.length" class="empty">暂无学员反馈</div>
+          <div v-for="f in feedback" :key="f.id" class="fb-item">
+            <div class="fb-head">
+              <b>{{ f.ownerNickname }}</b>
+              <span class="fb-contact" v-if="f.contact">联系方式：{{ f.contact }}</span>
+              <span class="fb-time">{{ shortTime(f.createdAt) }}</span>
+              <span class="role" :class="f.status === 'WAITING' ? 'warn' : 'on'">
+                {{ f.status === 'DONE' ? '已处理' : f.status === 'IGNORED' ? '已忽略' : '待处理' }}</span>
+            </div>
+            <p class="fb-content">{{ f.content }}</p>
+            <p v-if="f.reply" class="fb-reply">处理意见：{{ f.reply }}</p>
+            <div v-else class="ed-row">
+              <input v-model="replyMsg" class="ed-input" maxlength="300"
+                     placeholder="填写处理意见，学员将在其反馈记录中看到" />
+              <button class="detail-btn ed-ok" @click="handleFeedback(f, 'DONE')">标记已处理</button>
+              <button class="detail-btn" @click="handleFeedback(f, 'IGNORED')">忽略</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 审计日志 -->
+        <section class="panel" v-else-if="tab === 'audit' && !loading">
+          <h3 class="ph"><span>09</span>审计日志</h3>
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>时间</th><th>管理员</th><th>动作</th><th>对象</th><th>详情</th></tr></thead>
+              <tbody>
+                <tr v-for="a in audit" :key="a.id">
+                  <td>{{ shortTime(a.createdAt) }}</td>
+                  <td>{{ a.adminName }}</td>
+                  <td><span class="role admin act">{{ actionName(a.action) }}</span></td>
+                  <td>{{ a.target }}</td>
+                  <td class="audit-detail">{{ a.detail }}</td>
+                </tr>
+                <tr v-if="!audit.length"><td colspan="5" class="empty">暂无审计记录</td></tr>
               </tbody>
             </table>
           </div>
@@ -182,22 +274,28 @@ const biz = ref('all')
 const ov = ref({})
 const rows = ref([])
 const users = ref([])
+const goals = ref([])
+const feedback = ref([])
+const audit = ref([])
 const loading = ref(true)
 const denied = ref(false)
 const error = ref('')
 
-/** 三个管理端标签页：数据总览 / 场次明细 / 用户管理 */
+/** 管理端标签页 */
 const tabs = [
   { v: 'overview', t: '数据总览' },
   { v: 'sessions', t: '场次明细' },
-  { v: 'users', t: '用户管理' }
+  { v: 'users', t: '用户管理' },
+  { v: 'goals', t: '目标督办' },
+  { v: 'feedback', t: '反馈处理' },
+  { v: 'audit', t: '审计日志' }
 ]
 const tab = ref('overview')
 
-/** 顶栏"用户管理"通过 /admin?tab=users 进入，这里跟随路由同步 */
+/** 顶栏入口通过 /admin?tab=xx 进入，这里跟随路由同步 */
 function syncTabFromRoute() {
   const q = route.query.tab
-  if (q === 'sessions' || q === 'users') tab.value = q
+  if (tabs.some(t => t.v === q)) tab.value = q
 }
 function switchTab(v) {
   tab.value = v
@@ -249,14 +347,20 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [o, s, u] = await Promise.all([
+    const [o, s, u, gl, fb, au] = await Promise.all([
       api.adminOverview(biz.value),
       api.adminSessions(biz.value, 30),
-      api.adminUsers()
+      api.adminUsers(),
+      api.adminGoals(),
+      api.adminFeedback(),
+      api.adminAudit()
     ])
     ov.value = o
     rows.value = s.items || []
     users.value = u.items || []
+    goals.value = (gl || []).map(g => ({ ...g, behind: !g.achieved && g.sessionsPct < 40 }))
+    feedback.value = fb || []
+    audit.value = au || []
   } catch (e) {
     error.value = e?.message || '读取汇总失败'
   } finally {
@@ -285,6 +389,89 @@ async function openDetail(id) {
     detailLoading.value = false
   }
 }
+
+/* ---------- v2.0 治理：账号 / 督办 / 反馈 / 审计 / 导出 ---------- */
+const remindFor = ref(null)
+const remindMsg = ref('')
+const replyMsg = ref('')
+
+async function toggleUser(u) {
+  if (u.enabled !== false && !confirm(`确定停用账号「${u.username}」？停用后该学员将无法登录。`)) return
+  try {
+    await api.adminUserStatus(u.id, u.enabled === false)
+    u.enabled = u.enabled === false
+    loadAudit()
+  } catch (e) {
+    error.value = e?.message || '操作失败'
+  }
+}
+
+async function resetPwd(u) {
+  if (!confirm(`确定重置「${u.username}」的密码？将生成临时密码。`)) return
+  try {
+    const r = await api.adminResetPassword(u.id)
+    prompt(`已重置。临时密码（只显示这一次，请复制转交学员）：`, r.tempPassword)
+    loadAudit()
+  } catch (e) {
+    error.value = e?.message || '重置失败'
+  }
+}
+
+async function sendRemind(g) {
+  if (!remindMsg.value.trim()) { error.value = '提醒内容不能为空'; return }
+  try {
+    await api.adminRemindGoal(g.id, remindMsg.value.trim())
+    remindMsg.value = ''
+    remindFor.value = null
+    const gl = await api.adminGoals()
+    goals.value = (gl || []).map(x => ({ ...x, behind: !x.achieved && x.sessionsPct < 40 }))
+    loadAudit()
+  } catch (e) {
+    error.value = e?.message || '下发失败'
+  }
+}
+
+async function handleFeedback(f, status) {
+  if (!replyMsg.value.trim()) { error.value = '请先填写处理意见'; return }
+  try {
+    await api.adminFeedbackHandle(f.id, { status, reply: replyMsg.value.trim() })
+    replyMsg.value = ''
+    const fb = await api.adminFeedback()
+    feedback.value = fb || []
+    loadAudit()
+  } catch (e) {
+    error.value = e?.message || '处理失败'
+  }
+}
+
+async function loadAudit() {
+  try { audit.value = await api.adminAudit() } catch { /* 保持旧数据 */ }
+}
+
+async function exportCsv(kind) {
+  try {
+    const blob = kind === 'users' ? await api.adminUsersCsv() : await api.adminSessionsCsv(biz.value)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `mocklens-${kind}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    error.value = e?.message || '导出失败'
+  }
+}
+
+const ACTION_NAMES = {
+  SESSION_VIEW: '查看报告',
+  USER_DISABLE: '停用账号',
+  USER_ENABLE: '启用账号',
+  USER_RESET_PWD: '重置密码',
+  FEEDBACK_HANDLE: '处理反馈',
+  GOAL_REMIND: '目标督办',
+  CSV_EXPORT: '导出数据'
+}
+function actionName(a) { return ACTION_NAMES[a] || a }
 
 syncTabFromRoute()
 watch(() => route.query.tab, syncTabFromRoute)
@@ -343,6 +530,28 @@ h1 { margin: 10px 0 14px; font-size: 34px; }
 .role { border-radius: 999px; padding: 2px 10px; font-size: 12px; }
 .role.admin { background: #f3e9fb; color: #6d3b8e; border: 1px solid #d9c4ec; }
 .role.student { background: #edf2fe; color: #2b5ce6; border: 1px solid #c9d8fb; }
+.role.on { background: #e8f7ee; color: #0e9f6e; border: 1px solid #bfe8d2; }
+.role.off { background: #fdecec; color: #d9483b; border: 1px solid #f5c6c2; }
+.role.warn { background: #fff4e8; color: #b26b00; border: 1px solid #ffd7a8; }
+.role.act { display: inline-block; }
+.ops { white-space: nowrap; }
+.ops .detail-btn { margin-right: 6px; }
+.op-none { color: #c2cad4; }
+.inline-editor td { background: #faf7fd; }
+.ed-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ed-input { flex: 1; min-width: 260px; border: 1px solid #d8d0e4; border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+.ed-input:focus { outline: none; border-color: #6d3b8e; }
+.ed-ok { background: #6d3b8e; color: #fff; border-color: #6d3b8e; }
+.ed-note { display: block; margin-top: 6px; color: #8895a6; font-size: 11.5px; }
+.fb-item { border: 1px solid #e3e9f0; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; background: #fdfcfe; }
+.fb-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fb-head b { color: #5b2a80; }
+.fb-contact, .fb-time { font-size: 12px; color: #8895a6; }
+.fb-time { margin-left: auto; }
+.fb-content { margin: 8px 0 6px; font-size: 13.5px; color: #1b2330; line-height: 1.6; }
+.fb-reply { margin: 6px 0; font-size: 12.5px; color: #0e9f6e; background: #e8f7ee; border-radius: 8px; padding: 8px 10px; }
+.audit-detail { color: #57657a; font-size: 12.5px; max-width: 320px; }
+
 .detail-btn { border: 1px solid #d8d0e4; background: #fff; color: #5b2a80; border-radius: 8px; padding: 3px 12px; font-size: 12px; cursor: pointer; }
 .detail-btn:hover { background: #f1e7f9; }
 .detail { margin-top: 18px; border: 1px solid #e3d5f1; border-radius: 12px; padding: 18px; background: #fdfcfe; }

@@ -153,6 +153,14 @@ const httpApi = {
   /** 用户反馈与管理端反馈列表。 */
   feedbackSubmit: (payload) => http.post('/feedback', payload),
   adminFeedback: () => http.get('/admin/feedback'),
+  adminFeedbackHandle: (id, payload) => http.put(`/admin/feedback/${id}`, payload),
+  adminUserStatus: (id, enabled) => http.put(`/admin/users/${id}/status`, { enabled }),
+  adminResetPassword: (id) => http.put(`/admin/users/${id}/password`),
+  adminAudit: () => http.get('/admin/audit'),
+  adminRemindGoal: (id, message) => http.put(`/admin/goals/${id}/remind`, { message }),
+  adminSessionsCsv: (biz = 'all') => http.get('/admin/sessions.csv', { params: { biz }, responseType: 'blob' }),
+  adminUsersCsv: () => http.get('/admin/users.csv', { responseType: 'blob' }),
+  myFeedback: () => http.get('/feedback/mine'),
   adminDims: () => http.get('/admin/dims'),
   adminGoals: () => http.get('/admin/goals'),
 

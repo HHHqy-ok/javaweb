@@ -41,6 +41,15 @@ public class AuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        // 被管理员停用的账号：已有令牌立即失效，接口一律 403。
+        if (!user.get().isEnabled()) {
+            res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            res.setCharacterEncoding("UTF-8");
+            res.setContentType("application/json;charset=UTF-8");
+            res.getWriter().write("{\"message\":\"账号已被管理员停用，如有疑问请联系管理员\"}");
+            return false;
+        }
+
         req.setAttribute("uid", user.get().getId());
         req.setAttribute("user", user.get());
         return true;

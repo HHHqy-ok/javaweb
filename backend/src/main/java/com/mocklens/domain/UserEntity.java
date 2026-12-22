@@ -46,6 +46,12 @@ public class UserEntity {
 
     private Long lastLoginAt;
 
+    /**
+     * 是否可用：管理员可停用账号。null 视为启用（老数据兜底）。
+     * 停用后登录被拒、已有令牌在拦截器处失效。
+     */
+    private Boolean enabled;
+
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
     public String getUsername() { return username; }
@@ -64,4 +70,9 @@ public class UserEntity {
     public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }
     public Long getLastLoginAt() { return lastLoginAt; }
     public void setLastLoginAt(Long lastLoginAt) { this.lastLoginAt = lastLoginAt; }
+    public Boolean getEnabled() { return enabled; }
+    public void setEnabled(Boolean enabled) { this.enabled = enabled; }
+
+    /** null 兜底为启用，方便老数据。 */
+    public boolean isEnabled() { return enabled == null || enabled; }
 }
