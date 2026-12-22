@@ -254,10 +254,10 @@ function setTask(id, checked) {
 <style scoped>
 .wrap-review{max-width:1180px}
 .page-head{padding-top:42px}
-.page-head h1{font-size:36px;line-height:1.2;margin-bottom:10px}
-.page-head p{color:var(--muted);font-size:15px}
+.page-head h1{font-size:34px;line-height:1.2;margin-bottom:10px}
+.page-head p{color:var(--muted);font-size:14px}
 .panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh);padding:28px;margin-bottom:22px}
-.ph{display:flex;align-items:center;gap:10px;font-size:19px;margin-bottom:10px}
+.ph{display:flex;align-items:center;gap:10px;font-size:17px;margin-bottom:10px}
 .ph span{font-size:12px;color:var(--primary);background:var(--primary-l);border-radius:6px;padding:3px 8px;font-weight:800}
 .body{color:var(--ink-2);font-size:14px;line-height:1.8;margin-bottom:20px}
 .sp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}

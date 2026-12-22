@@ -158,8 +158,8 @@ h1,h2,h3,h4,h5,p{margin:0}
 /* ---------- 设置 ---------- */
 .setup-grid{display:grid;grid-template-columns:1fr 340px;gap:28px;align-items:start}
 .panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:24px;margin-bottom:18px;box-shadow:var(--sh)}
-.ph{font-size:15px;font-weight:700;display:flex;align-items:center;gap:10px;margin-bottom:18px}
-.ph span{font-size:11px;font-weight:800;color:var(--primary);background:var(--primary-l);padding:3px 7px;border-radius:6px;letter-spacing:.06em}
+.ph{font-size:17px;font-weight:700;display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.ph span{font-size:12px;font-weight:800;color:var(--primary);background:var(--primary-l);padding:3px 7px;border-radius:6px;letter-spacing:.06em}
 .body{font-size:14px;line-height:1.9;color:var(--ink-2)}
 .body b{color:var(--ink)}
 
