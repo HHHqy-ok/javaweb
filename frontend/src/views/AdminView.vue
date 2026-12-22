@@ -1,6 +1,6 @@
 <template>
   <div class="admin-page">
-    <section class="hero">
+    <section class="admin-hero">
       <div class="hero-in">
         <span class="eyebrow">ADMIN CONSOLE · 多业务运营视角</span>
         <h1>管理控制台</h1>
@@ -480,11 +480,11 @@ onMounted(load)
 
 <style scoped>
 .admin-page { min-height: 100vh; background: #f6f8fb; color: #1b2330; }
-.hero { background: linear-gradient(135deg, #2b1a3d, #6d3b8e); color: #fff; padding: 52px 20px 38px; }
+.admin-hero { background: linear-gradient(135deg, #2b1a3d, #6d3b8e); color: #fff; padding: 52px 20px 38px; }
 .hero-in { max-width: 1100px; margin: 0 auto; }
 .eyebrow { font-size: 12px; letter-spacing: .16em; color: #d6b8ee; }
 h1 { margin: 10px 0 14px; font-size: 34px; }
-.hero p { max-width: 780px; line-height: 1.8; color: #eadcf4; margin: 0 0 18px; }
+.admin-hero p { max-width: 780px; line-height: 1.8; color: #eadcf4; margin: 0 0 18px; }
 .hero-tags { display: flex; gap: 8px; flex-wrap: wrap; }
 .hero-tags span { border: 1px solid rgba(255,255,255,.35); border-radius: 20px; padding: 4px 14px; font-size: 12px; }
 .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }

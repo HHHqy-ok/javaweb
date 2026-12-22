@@ -1,6 +1,6 @@
 <template>
   <div class="quality-page">
-    <section class="hero">
+    <section class="quality-hero">
       <div class="hero-in">
         <span class="eyebrow">QUALITY ASSURANCE · 发布前验证</span>
         <h1>测试看板</h1>
@@ -133,11 +133,11 @@ onMounted(async () => {
 
 <style scoped>
 .quality-page { min-height: 100vh; background: #f6f8fb; color: #1b2330; }
-.hero { background: linear-gradient(135deg, #10243c, #1f4e79); color: #fff; padding: 54px 20px 40px; }
+.quality-hero { background: linear-gradient(135deg, #10243c, #1f4e79); color: #fff; padding: 54px 20px 40px; }
 .hero-in { max-width: 1100px; margin: 0 auto; }
 .eyebrow { font-size: 12px; letter-spacing: .16em; color: #8fc0f0; }
 h1 { margin: 10px 0 14px; font-size: 34px; }
-.hero p { max-width: 760px; line-height: 1.8; color: #cddff0; margin: 0 0 26px; }
+.quality-hero p { max-width: 760px; line-height: 1.8; color: #cddff0; margin: 0 0 26px; }
 .score-strip { display: flex; gap: 14px; flex-wrap: wrap; }
 .score-cell { background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.18); border-radius: 12px; padding: 14px 22px; min-width: 120px; }
 .score-cell b { display: block; font-size: 28px; }
