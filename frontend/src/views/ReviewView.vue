@@ -2,14 +2,14 @@
   <main class="wrap wrap-review">
     <div class="page-head">
       <h1>评审与过程</h1>
-      <p>把评分标准里的五个维度，落到这张系统能跑、过程能查、分数能变的证据页上。默认只展示结论，点开可看对照与证据。</p>
+      <p>上方看板与面试报告的六维能力模型同源同口径；下方按课程评分标准逐项给出可核对的证据。</p>
     </div>
 
     <section class="panel score-panel" id="board">
       <div class="sp-head">
         <div>
-          <h3 class="ph"><span>00</span>五维评分看板</h3>
-          <p class="body">权重来自项目推进检查表；分数随下方「本周观察项」实时重算，可直接用于周报与答辩。</p>
+          <h3 class="ph"><span>00</span>六维评分看板</h3>
+          <p class="body">分数来自当前账号全部已完成场次的真实评分，权重取自岗位评分模型（{{ posName }}）。</p>
         </div>
         <div class="sp-total">
           <span>加权总分</span>
@@ -17,7 +17,7 @@
           <em>/ 100</em>
         </div>
       </div>
-      <div class="score-grid">
+      <div class="score-grid six">
         <div v-for="d in score" :key="d.key" class="score-cell">
           <div class="sc-top">
             <b>{{ d.name }}</b>
@@ -31,19 +31,9 @@
         </div>
       </div>
       <div class="observe-bar">
-        <button class="btn btn-sm" :class="obs.complete ? 'btn-focus' : 'btn-ghost'" @click="toggle('complete')">
-          {{ obs.complete ? '✓ 业务闭环已恢复' : '标记：关键流程受阻' }}
-        </button>
-        <button class="btn btn-sm" :class="obs.useful ? 'btn-focus' : 'btn-ghost'" @click="toggle('useful')">
-          {{ obs.useful ? '✓ 实用性增量有效' : '标记：旧痛点重现' }}
-        </button>
-        <button class="btn btn-sm" :class="obs.innovate ? 'btn-focus' : 'btn-ghost'" @click="toggle('innovate')">
-          {{ obs.innovate ? '✓ 差异化改进有效' : '标记：差异化失效' }}
-        </button>
-        <button class="btn btn-sm" :class="obs.hard ? 'btn-focus' : 'btn-ghost'" @click="toggle('hard')">
-          {{ obs.hard ? '✓ 技术难点已验证' : '标记：技术难点失效' }}
-        </button>
-        <button class="btn btn-sm btn-ghost" @click="reset">重置观察项</button>
+        <span class="src-note" :class="{ warn: !real }">
+          {{ real ? `数据源：/api/stats/overview · ${count} 场真实场次` : '暂无真实场次，以下为演示数据' }}
+        </span>
         <a class="btn btn-sm btn-focus" href="00_项目优化说明.docx">下载项目优化说明</a>
       </div>
     </section>
@@ -136,36 +126,73 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { api, OFFLINE } from '../api'
+import { useAuthStore } from '../stores/auth'
+
+const auth = useAuthStore()
 
 const open = ref('')
 const week = ref(2)
 const weeks = [1, 2, 3, 4]
 
-const base = {
-  useful: 90, innovate: 82, complete: 100, hard: 88, team: 92
-}
-const obs = reactive({ useful: true, innovate: true, complete: true, hard: true })
+/* ---------- 六维评分看板：与面试报告同源的真实数据 ---------- */
+const real = ref(false)
+const count = ref(0)
+const posName = ref('Java 后端开发工程师')
+const avgDims = ref(null)
+const levels = ref({})
 
-const score = computed(() => {
-  const useful = base.useful + (obs.useful ? 3 : -3)
-  const innovate = base.innovate + (obs.innovate ? 4 : -4)
-  const complete = obs.complete ? 100 : 85
-  const hard = base.hard + (obs.hard ? 4 : -4)
-  const done = doneCount.value
-  const team = Math.round(60 + (done / Math.max(1, weekTasks.value.length)) * 40)
-  return [
-    { key: 'useful', name: '实用性', weight: 25, value: useful, color: '#2B5CE6', note: obs.useful ? '新增功能减少重复操作' : '旧痛点重新出现' },
-    { key: 'innovate', name: '创新性', weight: 15, value: innovate, color: '#7A5AF8', note: obs.innovate ? '具名对标 + 可验证改进' : '差异化能力失效' },
-    { key: 'complete', name: '完整度', weight: 25, value: complete, color: '#0E9F6E', note: obs.complete ? '主链路可走通、结果可查' : '关键步骤中断 -12 分' },
-    { key: 'hard', name: '难度', weight: 15, value: hard, color: '#E08A00', note: obs.hard ? '关键难点有源码与测试' : '复杂机制失效' },
-    { key: 'team', name: '团队合作', weight: 20, value: team, color: '#D9483B', note: `${done}/${weekTasks.value.length} 项周任务达标` }
-  ]
-})
+const DIMS = [
+  { key: 'tech', name: '专业准确度', color: '#2B5CE6' },
+  { key: 'depth', name: '思考深度', color: '#7A5AF8' },
+  { key: 'logic', name: '逻辑严谨性', color: '#0E9F6E' },
+  { key: 'expr', name: '表达清晰度', color: '#E08A00' },
+  { key: 'comm', name: '沟通应变', color: '#D9483B' },
+  { key: 'match', name: '岗位匹配度', color: '#118AD5' }
+]
+/** 与 knowledge-base.json positions[0].weight 一致的兜底权重 */
+const FALLBACK_WEIGHTS = { tech: 30, depth: 20, logic: 18, expr: 10, comm: 12, match: 10 }
+const DEMO_DIMS = { tech: 82, depth: 76, logic: 74, expr: 84, comm: 88, match: 70 }
+const weights = ref(FALLBACK_WEIGHTS)
+
+const score = computed(() => DIMS.map((d) => {
+  const v = real.value ? (avgDims.value?.[d.key] ?? 0) : DEMO_DIMS[d.key]
+  const w = weights.value[d.key] ?? 0
+  const lv = real.value ? levels.value[d.key] : ''
+  const note = lv ? `目标 75 · 当前${lv}` : (real.value ? '最近场次计入均值' : '演示数据')
+  return { key: d.key, name: d.name, color: d.color, value: v, weight: w, note }
+}))
+
 const total = computed(() => score.value.reduce((s, d) => s + d.value * d.weight / 100, 0))
 
-function toggle(k) { obs[k] = !obs[k] }
-function reset() { Object.assign(obs, { useful: true, innovate: true, complete: true, hard: true }); tasks.forEach(t => { if (t.status === 'blocked') t.status = 'done' }) }
+onMounted(async () => {
+  if (OFFLINE) return
+  try {
+    const [ov, radar, meta] = await Promise.all([
+      api.statsOverview(),
+      api.statsRadar().catch(() => null),
+      api.meta().catch(() => null)
+    ])
+    count.value = ov.count || 0
+    if (count.value > 0) {
+      real.value = true
+      avgDims.value = ov.avgDims || {}
+      const pos = Object.keys(ov.posDist || {})[0]
+      if (pos) posName.value = pos
+      if (radar?.dims) {
+        levels.value = Object.fromEntries(radar.dims.map(d => [d.key, d.level]))
+      }
+    }
+    const ps = meta?.positions || []
+    const hit = ps.find(p => p.name === posName.value)
+    if (hit?.weight) {
+      weights.value = Object.fromEntries(
+        Object.entries(hit.weight).map(([k, v]) => [k, Math.round(v * 100)])
+      )
+    }
+  } catch { /* 保持演示数据 */ }
+})
 
 const practical = [
   { title: '没有真实压力：背题能答，被追问就卡', pain: '看着题目想答案，三秒内开口会暴露层层追问下的空白。', impl: '覆盖率驱动的三类追问：浅答引导、深答下压、偏题拉回；每题至多两轮。', evidence: 'RoomView.vue 作答区 + ScoringEngine.decide；报告中逐轮保留追问与原话。' },
@@ -190,7 +217,7 @@ const flow = [
 ]
 const integrity = [
   { title: '周报增量：局部受阻但有替代路径，扣 3 分', detail: '示例观察：语音识别失败时仍可切换到文本输入，主流程不中断，按局部受阻处理；闭环恢复后返还扣分。' },
-  { title: '周报增量：关键步骤中断，扣 12 分', detail: '示例观察：报告或档案无法保存、查询，属于业务闭环关键步骤中断；上方“标记：关键流程受阻”按钮模拟这一情形。' },
+  { title: '周报增量：关键步骤中断，扣 12 分', detail: '示例观察：报告或档案无法保存、查询，属于业务闭环关键步骤中断；扣分会体现在对应周报的完整度分数里。' },
   { title: '分数恢复：闭环恢复后返还', detail: '同一流程持续受阻时维持扣分；障碍解除并验证通过后，点击“业务闭环已恢复”，完整度分数回到基准。' },
   { title: '结果可保存、可查询', detail: '会话与逐轮作答写入 H2，刷新可断点续答；训练档案按账号隔离、按时间倒序分页，支持删除与对比。' }
 ]
@@ -238,7 +265,7 @@ function setTask(id, checked) {
 .sp-total span{display:block;font-size:12px;color:var(--muted)}
 .sp-total b{font-size:40px;color:var(--primary);font-variant-numeric:tabular-nums;line-height:1.2}
 .sp-total em{font-size:13px;color:var(--muted);font-style:normal;margin-left:4px}
-.score-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:20px 0}
+.score-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:20px 0}
 .score-cell{border:1px solid var(--line-2);border-radius:12px;padding:14px;background:#FBFCFE}
 .sc-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:10px}
 .sc-top span{font-size:11px;color:var(--muted)}
@@ -247,7 +274,9 @@ function setTask(id, checked) {
 .sc-foot{margin-top:10px;display:flex;flex-direction:column;gap:2px}
 .sc-foot strong{font-size:22px;font-variant-numeric:tabular-nums}
 .sc-foot small{font-size:11px;color:var(--muted);line-height:1.5}
-.observe-bar{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px;border-top:1px dashed var(--line)}
+.observe-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px dashed var(--line)}
+.src-note{font-size:12px;color:var(--muted)}
+.src-note.warn{color:#B26A00}
 .acc{border:1px solid var(--line);border-radius:10px;margin-top:10px;overflow:hidden}
 .acc-h{width:100%;display:flex;justify-content:space-between;align-items:center;padding:13px 16px;background:#F9FBFE;text-align:left;font-size:14px}
 .acc-h:hover{background:var(--primary-l)}

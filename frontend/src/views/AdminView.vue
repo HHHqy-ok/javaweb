@@ -4,7 +4,6 @@
       <div class="hero-in">
         <span class="eyebrow">ADMIN CONSOLE · 多业务运营视角</span>
         <h1>管理控制台</h1>
-        <p>管理端只做运营视角的工作：跨账号数据汇总、场次明细查看与账号治理。选岗、答题、评分、错题本等训练功能都在学员端完成，两端互不混杂。这里的数据只读复用各场报告里已固化的评分，不重新算分、不改口径。</p>
         <div class="hero-tags">
           <span>校园实训</span><span>企业招聘</span><span>个人练习</span>
         </div>
@@ -86,7 +85,6 @@
 
         <section class="panel" v-else-if="tab === 'sessions' && !loading">
           <h3 class="ph"><span>05</span>最近场次明细</h3>
-          <p class="ph-note">跨账号汇总的最近 30 场训练——只读查看，不参与任何评分与干预。</p>
           <div class="table-scroll">
             <table class="grid">
               <thead><tr><th>学员</th><th>岗位</th><th>业务线</th><th>来源</th><th>强度</th><th>总分</th><th>等级</th></tr></thead>
@@ -104,7 +102,6 @@
 
         <section class="panel" v-else-if="tab === 'users' && !loading">
           <h3 class="ph"><span>06</span>用户管理</h3>
-          <p class="ph-note">全部账号及训练概况，按完成场次降序——运营方据此判断平台使用情况与谁需要跟进辅导。</p>
           <div class="table-scroll">
             <table class="grid">
               <thead><tr><th>账号</th><th>昵称</th><th>角色</th><th>业务线</th><th>注册时间</th><th>最近登录</th><th>场次</th><th>最高分</th><th>平均分</th></tr></thead>
