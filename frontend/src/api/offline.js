@@ -1522,6 +1522,20 @@ export const offlineApi = {
     throw fail('在线体验版不含多用户管理，请使用可运行系统的管理员账号登录', 403)
   },
 
+  // 面试官模式：离线版暂不提供反向引擎，明确提示而非静默失败
+  interviewerStart: async () => {
+    throw fail('在线体验版暂不含面试官模式，请使用可运行系统体验', 403)
+  },
+  interviewerAsk: async () => {
+    throw fail('在线体验版暂不含面试官模式，请使用可运行系统体验', 403)
+  },
+  interviewerNext: async () => {
+    throw fail('在线体验版暂不含面试官模式，请使用可运行系统体验', 403)
+  },
+  interviewerFinish: async () => {
+    throw fail('在线体验版暂不含面试官模式，请使用可运行系统体验', 403)
+  },
+
   // 选岗追问：离线版用本地知识库 + 固定规则话术兜底
   adviceAsk: async (payload = {}) => {
     const q = String(payload?.question || '').trim()

@@ -113,6 +113,13 @@ const httpApi = {
   /** 个人资料：昵称、业务线（多业务切换）。 */
   updateProfile: (payload) => http.post('/auth/profile', payload),
 
+  /** 面试官视角模式：开局 / 提问 / 换题 / 收卷。 */
+  interviewerStart: (positionId, qCount = 3) =>
+    http.post('/interviewer/start', { positionId: positionId || null, qCount }),
+  interviewerAsk: (id, question) => http.post(`/interviewer/${id}/ask`, { question }),
+  interviewerNext: (id) => http.post(`/interviewer/${id}/next`),
+  interviewerFinish: (id) => http.post(`/interviewer/${id}/finish`),
+
   /** 简历上传：multipart，交给 axios 自动生成 boundary，不要手写 Content-Type。 */
   resumeParse: (file) => {
     const fd = new FormData()

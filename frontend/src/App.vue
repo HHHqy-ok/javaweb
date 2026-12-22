@@ -8,6 +8,7 @@
       <nav class="nav">
         <router-link to="/" :class="{ on: route.name === 'home' }">首页</router-link>
         <router-link to="/bank" :class="{ on: route.name === 'bank' }">题库</router-link>
+        <router-link to="/interviewer" :class="{ on: route.name === 'interviewer' }">面试官模式</router-link>
         <router-link to="/history" :class="{ on: route.name === 'history' }">训练档案</router-link>
         <router-link to="/stats" :class="{ on: route.name === 'stats' }">能力成长</router-link>
         <router-link to="/about" :class="{ on: route.name === 'about' }">方法与边界</router-link>

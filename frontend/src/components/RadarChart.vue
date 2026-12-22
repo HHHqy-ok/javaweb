@@ -1,5 +1,5 @@
 <template>
-  <canvas ref="cv" class="chart-el" />
+  <canvas ref="cv" class="chart-el" style="cursor:pointer" @click="onClick" />
 </template>
 
 <script setup>
@@ -8,8 +8,12 @@ import { onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 const props = defineProps({
   items: { type: Array, default: () => [] },
   color: { type: String, default: '#2B5CE6' },
-  height: { type: Number, default: 320 }
+  height: { type: Number, default: 320 },
+  /** 当前选中维度下标（证据链下钻联动），-1 表示无选中。 */
+  active: { type: Number, default: -1 }
 })
+
+const emit = defineEmits(['select'])
 
 const cv = ref(null)
 let ro = null
@@ -92,6 +96,13 @@ function draw() {
     const r = R * Math.max(0.04, Math.min(1, it.v / 100))
     const x = cx + Math.cos(a) * r
     const y = cy + Math.sin(a) * r
+    // 选中维度：外圈光环提示「点我就下钻到证据」
+    if (i === props.active) {
+      c.beginPath()
+      c.arc(x, y, 9, 0, 7)
+      c.fillStyle = hexA(color, 0.18)
+      c.fill()
+    }
     c.beginPath()
     c.arc(x, y, 3.4, 0, 7)
     c.fillStyle = color
@@ -118,12 +129,45 @@ function draw() {
     else if (c.textAlign === 'left') x = Math.min(x, w - tw - 4)
     else x = Math.max(x, tw + 4)
     c.font = '500 12px "Microsoft YaHei",sans-serif'
-    c.fillStyle = '#3B4A5E'
+    c.fillStyle = i === props.active ? color : '#3B4A5E'
+    if (i === props.active) c.font = '600 12px "Microsoft YaHei",sans-serif'
     c.fillText(it.name, x, y - 8)
     c.font = '600 13px "Microsoft YaHei",sans-serif'
     c.fillStyle = color
     c.fillText(String(it.v), x, y + 9)
   })
+}
+
+/** 点击命中检测：找最近的维度顶点/标签，命中即 emit select，实现证据链下钻。 */
+function onClick(e) {
+  const el = cv.value
+  if (!el || !props.items.length) return
+  const rect = el.getBoundingClientRect()
+  const px = e.clientX - rect.left
+  const py = e.clientY - rect.top
+  const w = el.clientWidth
+  const h = props.height
+  const R = Math.min(h * 0.33, w * 0.31)
+  const n = props.items.length
+  const cx = w / 2
+  const cy = h / 2 + 4
+  const ang = (i) => -Math.PI / 2 + (i * 2 * Math.PI) / n
+  let best = -1
+  let bestD = Infinity
+  props.items.forEach((it, i) => {
+    const a = ang(i)
+    const r = R * Math.max(0.04, Math.min(1, it.v / 100))
+    const vx = cx + Math.cos(a) * r
+    const vy = cy + Math.sin(a) * r
+    // 顶点和标签位置都算作可点区域
+    const lx = cx + Math.cos(a) * (R + 16)
+    const ly = cy + Math.sin(a) * (R + 16)
+    const dv = (px - vx) ** 2 + (py - vy) ** 2
+    const dl = (px - lx) ** 2 + (py - ly) ** 2
+    const d = Math.min(dv, dl)
+    if (d < bestD) { bestD = d; best = i }
+  })
+  if (best >= 0 && bestD < 60 * 60) emit('select', best === props.active ? -1 : best)
 }
 
 onMounted(async () => {
@@ -135,7 +179,7 @@ onMounted(async () => {
   }
 })
 
-watch(() => [props.items, props.color], () => nextTick(draw), { deep: true })
+watch(() => [props.items, props.color, props.active], () => nextTick(draw), { deep: true })
 
 onBeforeUnmount(() => ro && ro.disconnect())
 </script>

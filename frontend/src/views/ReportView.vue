@@ -33,24 +33,25 @@
         <div class="rp-vertxt">
           <p class="rp-claim">{{ claim }}</p>
           <div class="rp-mini">
-            <span v-for="d in dimList" :key="d.key">
+            <span v-for="(d, i) in dimList" :key="d.key" :class="{ 'mini-on': activeDim === i }"
+              title="点这一项，下钻到它的判定口径与原话证据" @click="pickDim(i)">
               <em :style="{ color: dimColor(d.v) }">{{ d.v }}</em>{{ d.name }}
             </span>
           </div>
         </div>
         <div class="rp-radar">
-          <RadarChart :items="dimList" :color="posColor" :height="330" />
+          <RadarChart :items="dimList" :color="posColor" :height="330" :active="activeDim" @select="pickDim" />
         </div>
       </section>
 
       <section class="sec">
         <div class="sec-head">
           <h2>六维明细：分数从哪来</h2>
-          <p>每一项都给出判定口径与对应的原话证据。</p>
+          <p>每一项都给出判定口径与对应的原话证据{{ activeDim >= 0 ? '——已定位到选中的维度' : '，点雷达图任意维度可直接定位' }}。</p>
         </div>
         <div class="dim-detail">
-          <div v-for="(d, i) in dimRows" :key="d.key" class="dd-row">
-            <div class="dd-name">
+          <div v-for="(d, i) in dimRows" :id="`dd-${d.key}`" :key="d.key" class="dd-row" :class="{ 'dd-on': activeDim === i }">
+            <div class="dd-name" @click="pickDim(i)" style="cursor:pointer">
               <span>{{ pad(i + 1) }}</span><b>{{ d.name }}</b><i>{{ d.en }}</i>
             </div>
             <div class="dd-bar"><i :style="{ width: `${d.v}%` }" /><em>{{ d.v }}</em></div>
@@ -62,6 +63,44 @@
               </template>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-head">
+          <div>
+            <h2>评分审计卡</h2>
+            <p>一份可独立核验的评分摘要：分数、判定口径、证据摘句一并带走，欢迎对照报告里的原话逐条复核。</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" @click="copyAudit">{{ auditCopied ? '已复制 ✓' : '复制审计卡' }}</button>
+        </div>
+        <div class="card audit-card">
+          <div class="ac-head">
+            <span class="ac-brand">面鉴 MockLens · 评分审计卡</span>
+            <span class="ac-meta">{{ rep.posName }} · {{ fmtDate(rep.startedAt) }} · {{ rep.qCount }} 题 / {{ rep.turnCount }} 轮</span>
+          </div>
+          <div class="ac-score">
+            <b :style="{ color: gradeColor }">{{ rep.total }}</b>
+            <span class="ac-grade" :style="{ borderColor: gradeColor, color: gradeColor }">{{ rep.grade }} 级</span>
+            <p>{{ claim }}</p>
+          </div>
+          <div class="ac-dims">
+            <div v-for="d in dimRows" :key="d.key" class="ac-dim">
+              <div class="ac-dim-top">
+                <b>{{ d.name }}</b>
+                <em :style="{ color: dimColor(d.v) }">{{ d.v }}</em>
+              </div>
+              <p class="ac-cal">{{ caliber(d.key) }}</p>
+              <p v-if="d.ev?.quote" class="ac-quote">“{{ acClip(d.ev.quote) }}”</p>
+            </div>
+          </div>
+          <div class="ac-evline">
+            逐题核验：
+            <span v-for="(e, i) in rep.evidence" :key="e.qid" class="ac-ev">
+              <i>{{ pad(i + 1) }}</i>{{ e.cov }}%<u>命中 {{ e.hits.length }} / 缺失 {{ e.missing.length }}</u>
+            </span>
+          </div>
+          <p class="ac-foot">本卡每一条分数都对应报告中的可下钻证据：命中词、缺失考点与用户原话，评分不是黑盒。</p>
         </div>
       </section>
 
@@ -178,6 +217,64 @@ const loading = ref(true)
 const error = ref('')
 const retraining = ref(false)
 const retrainError = ref('')
+/** 当前下钻选中的维度下标；-1 表示未选中。 */
+const activeDim = ref(-1)
+const auditCopied = ref(false)
+
+/** 雷达图 / 维度条点击下钻：定位到六维明细对应行。再点一次取消。 */
+function pickDim(i) {
+  activeDim.value = activeDim.value === i ? -1 : i
+  if (activeDim.value < 0) return
+  const d = dimList.value[i]
+  document.getElementById(`dd-${d.key}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
+/** 审计卡里证据摘句截断，保证卡片排版整齐。 */
+const acClip = (s) => (s.length > 42 ? `${s.slice(0, 42)}…` : s)
+
+/** 审计卡纯文本版：可直接粘贴进群聊 / 简历附录 / 答辩材料。 */
+function auditText() {
+  const r = rep.value
+  const min = Math.max(1, Math.round((r.endedAt - r.startedAt) / 60000))
+  const lv = { basic: '温和面', standard: '标准面', pressure: '压力面' }[r.level] || '标准面'
+  const lines = []
+  lines.push(`【面鉴 MockLens · 评分审计卡】`)
+  lines.push(`${r.posName} · ${lv} · ${fmtDate(r.startedAt)} · 用时 ${min} 分钟 · ${r.qCount} 题 / ${r.turnCount} 轮`)
+  lines.push(`总分 ${r.total}/100 · ${r.grade} 级`)
+  lines.push('')
+  lines.push(`— 六维评分与判定口径 —`)
+  dimRows.value.forEach((d) => {
+    lines.push(`${d.name} ${d.v} 分｜口径：${caliber(d.key)}`)
+    if (d.ev?.quote) lines.push(`  证据（第 ${pad(d.idx + 1)} 题）："${acClip(d.ev.quote)}"`)
+  })
+  lines.push('')
+  lines.push(`— 逐题核验 —`)
+  r.evidence.forEach((e, i) => {
+    lines.push(`第 ${pad(i + 1)} 题 覆盖率 ${e.cov}%｜命中 ${e.hits.length}：${e.hits.join('、') || '无'}｜缺失 ${e.missing.length}：${e.missing.join('、') || '无'}`)
+  })
+  lines.push('')
+  lines.push(`本卡每条分数都对应报告中的可下钻证据：命中词、缺失考点与用户原话，评分不是黑盒。`)
+  return lines.join('\n')
+}
+
+async function copyAudit() {
+  const text = auditText()
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    // 非安全上下文兜底：临时 textarea + execCommand
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  }
+  auditCopied.value = true
+  setTimeout(() => (auditCopied.value = false), 2000)
+}
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -320,3 +417,35 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+/* 证据链下钻：选中的六维行 */
+.mini-on{outline:2px solid var(--primary);outline-offset:3px;border-radius:6px;cursor:pointer}
+.rp-mini span{cursor:pointer}
+.dd-on{background:var(--primary-l);box-shadow:inset 3px 0 0 var(--primary)}
+.dd-row{transition:background .25s}
+
+/* 评分审计卡 */
+.audit-card{padding:22px 26px}
+.ac-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line-2);padding-bottom:12px}
+.ac-brand{font-weight:750;font-size:15px;letter-spacing:.02em}
+.ac-meta{font-size:12.5px;color:var(--muted)}
+.ac-score{display:flex;align-items:center;gap:14px;padding:16px 0 6px}
+.ac-score b{font-size:44px;font-weight:800;line-height:1}
+.ac-grade{font-size:13px;font-weight:700;border:1.5px solid;border-radius:999px;padding:3px 12px}
+.ac-score p{font-size:13.5px;color:var(--ink-2);flex:1 1 260px;line-height:1.7}
+.ac-dims{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px 0 4px}
+.ac-dim{border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.ac-dim-top{display:flex;justify-content:space-between;align-items:baseline}
+.ac-dim-top b{font-size:13.5px}
+.ac-dim-top em{font-style:normal;font-weight:750;font-size:16px}
+.ac-cal{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.55}
+.ac-quote{font-size:12px;color:var(--ink-2);margin-top:5px;line-height:1.6}
+.ac-evline{border-top:1px dashed var(--line);margin-top:12px;padding-top:12px;font-size:12.5px;color:var(--muted);line-height:2}
+.ac-ev{margin-right:12px;white-space:nowrap}
+.ac-ev i{font-style:normal;font-weight:650;color:var(--ink-2)}
+.ac-ev u{text-decoration:none;color:var(--muted);margin-left:3px}
+.ac-foot{margin-top:10px;font-size:12.5px;color:var(--muted)}
+@media (max-width:760px){.ac-dims{grid-template-columns:1fr 1fr}}
+@media print{.audit-card{box-shadow:none}}
+</style>
