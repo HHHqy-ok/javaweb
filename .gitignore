@@ -38,3 +38,8 @@ desktop.ini
 application-local.yml
 application-local.yaml
 application-local.properties
+
+# ---- 文档类二进制（报告模板等）不入库 ----
+*.docx
+*.doc
+*.pptx

@@ -187,7 +187,10 @@ async function submit() {
     else await auth.register(form.username, form.nickname, form.password, {
       role: form.role, bizLine: form.bizLine, adminCode: form.adminCode
     })
-    const back = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    // 管理员默认进管理后台，学员进首页；带 redirect 参数时以参数为准
+    const back = typeof route.query.redirect === 'string'
+      ? route.query.redirect
+      : (auth.isAdmin ? '/admin' : '/')
     await router.replace(back.startsWith('/') ? back : '/')
   } catch (e) {
     error.value = e.message || '操作失败，请稍后重试'

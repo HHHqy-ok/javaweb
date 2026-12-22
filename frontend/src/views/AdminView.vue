@@ -3,8 +3,8 @@
     <section class="hero">
       <div class="hero-in">
         <span class="eyebrow">ADMIN CONSOLE · 多业务运营视角</span>
-        <h1>管理后台</h1>
-        <p>同一套系统服务多条业务线、多个学员群体。这里的数据来自服务端跨账号汇总，只读复用各场报告里已固化的评分，不重新算分、不改口径。</p>
+        <h1>管理控制台</h1>
+        <p>管理端只做运营视角的工作：跨账号数据汇总、场次明细查看与账号治理。选岗、答题、评分、错题本等训练功能都在学员端完成，两端互不混杂。这里的数据只读复用各场报告里已固化的评分，不重新算分、不改口径。</p>
         <div class="hero-tags">
           <span>校园实训</span><span>企业招聘</span><span>个人练习</span>
         </div>
@@ -15,6 +15,12 @@
       <div v-if="denied" class="denied">当前账号不是管理员，无法查看此页。</div>
       <div v-else-if="error" class="denied">{{ error }}</div>
       <template v-else>
+        <!-- 标签页导航：数据总览 / 场次明细 / 用户管理 -->
+        <div class="tabs">
+          <button v-for="t in tabs" :key="t.v" :class="{ on: tab === t.v }" @click="switchTab(t.v)">{{ t.t }}</button>
+        </div>
+
+        <template v-if="tab === 'overview'">
         <section class="panel">
           <div class="ph-row">
             <h3 class="ph"><span>01</span>全局概览</h3>
@@ -76,9 +82,11 @@
             </tbody>
           </table>
         </section>
+        </template>
 
-        <section class="panel" v-if="!loading">
+        <section class="panel" v-else-if="tab === 'sessions' && !loading">
           <h3 class="ph"><span>05</span>最近场次明细</h3>
+          <p class="ph-note">跨账号汇总的最近 30 场训练——只读查看，不参与任何评分与干预。</p>
           <div class="table-scroll">
             <table class="grid">
               <thead><tr><th>学员</th><th>岗位</th><th>业务线</th><th>来源</th><th>强度</th><th>总分</th><th>等级</th></tr></thead>
@@ -94,7 +102,7 @@
           </div>
         </section>
 
-        <section class="panel" v-if="!loading">
+        <section class="panel" v-else-if="tab === 'users' && !loading">
           <h3 class="ph"><span>06</span>用户管理</h3>
           <p class="ph-note">全部账号及训练概况，按完成场次降序——运营方据此判断平台使用情况与谁需要跟进辅导。</p>
           <div class="table-scroll">
@@ -119,12 +127,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { api, OFFLINE } from '../api'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 const biz = ref('all')
 const ov = ref({})
@@ -133,6 +142,24 @@ const users = ref([])
 const loading = ref(true)
 const denied = ref(false)
 const error = ref('')
+
+/** 三个管理端标签页：数据总览 / 场次明细 / 用户管理 */
+const tabs = [
+  { v: 'overview', t: '数据总览' },
+  { v: 'sessions', t: '场次明细' },
+  { v: 'users', t: '用户管理' }
+]
+const tab = ref('overview')
+
+/** 顶栏"用户管理"通过 /admin?tab=users 进入，这里跟随路由同步 */
+function syncTabFromRoute() {
+  const q = route.query.tab
+  if (q === 'sessions' || q === 'users') tab.value = q
+}
+function switchTab(v) {
+  tab.value = v
+  if (route.query.tab !== v) router.replace({ query: v === 'overview' ? {} : { tab: v } })
+}
 
 const filters = [
   { v: 'all', t: '全部' },
@@ -197,6 +224,9 @@ function switchBiz(v) {
   biz.value = v
   load()
 }
+
+syncTabFromRoute()
+watch(() => route.query.tab, syncTabFromRoute)
 onMounted(load)
 </script>
 
@@ -210,6 +240,13 @@ h1 { margin: 10px 0 14px; font-size: 34px; }
 .hero-tags { display: flex; gap: 8px; flex-wrap: wrap; }
 .hero-tags span { border: 1px solid rgba(255,255,255,.35); border-radius: 20px; padding: 4px 14px; font-size: 12px; }
 .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+.tabs button {
+  border: 1px solid #DFCBEF; background: #fff; color: #6B5B7A; border-radius: 10px;
+  padding: 9px 22px; font-size: 14px; font-weight: 600; cursor: pointer; transition: .15s;
+}
+.tabs button:hover { border-color: #6D3B8E; color: #5B2A80; }
+.tabs button.on { background: #6D3B8E; color: #fff; border-color: #6D3B8E; box-shadow: 0 4px 14px rgba(109,59,142,.25); }
 .denied { background: #fff4e8; border: 1px solid #ffd7a8; color: #9a5b00; padding: 16px; border-radius: 10px; }
 .panel { background: #fff; border: 1px solid #e3e9f0; border-radius: 14px; padding: 22px; margin-bottom: 20px; }
 .ph-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }

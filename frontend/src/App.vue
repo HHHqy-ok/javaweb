@@ -1,6 +1,26 @@
 <template>
   <div :class="{ 'room-mode': isRoom }">
-    <header v-if="!isBare && !isRoom" class="topbar">
+    <!-- 管理控制台顶栏：只出现于 /admin 区域，只放管理端功能 -->
+    <header v-if="!isBare && !isRoom && isAdminArea" class="topbar admin-topbar">
+      <router-link class="brand" to="/admin">
+        <span class="brand-mark admin-mark" v-html="ADMIN_MARK" />
+        <span class="brand-txt"><b>面鉴</b><i>Admin Console</i></span>
+      </router-link>
+      <nav class="nav">
+        <router-link to="/admin" :class="{ on: route.name === 'admin' }">运营数据</router-link>
+        <router-link to="/admin?tab=users" :class="{ on: route.query.tab === 'users' }">用户管理</router-link>
+      </nav>
+      <span class="console-chip">管理端</span>
+      <div class="userbox">
+        <span class="avatar admin-avatar">{{ auth.initial }}</span>
+        <span class="uname">{{ auth.name }}</span>
+        <button class="quit" type="button" title="退出登录" @click="signOut">退出</button>
+      </div>
+      <router-link class="btn btn-sm btn-ghost" to="/">进入学员端</router-link>
+    </header>
+
+    <!-- 学员端顶栏：不含任何管理功能；管理员在此区域仅以小入口形式回到管理后台 -->
+    <header v-if="!isBare && !isRoom && !isAdminArea" class="topbar">
       <router-link class="brand" to="/">
         <span class="brand-mark" v-html="MARK" />
         <span class="brand-txt"><b>面鉴</b><i>MockLens</i></span>
@@ -15,12 +35,12 @@
         <router-link to="/about" :class="{ on: route.name === 'about' }">方法与边界</router-link>
         <router-link to="/quality" :class="{ on: route.name === 'quality' }">测试看板</router-link>
         <router-link to="/review" :class="{ on: route.name === 'review' }">评审与过程</router-link>
-        <router-link v-if="auth.isAdmin" to="/admin" :class="{ on: route.name === 'admin' }">管理后台</router-link>
       </nav>
       <span class="status-chip" :class="statusCls" :title="statusTip"><i />{{ statusText }}</span>
       <div class="userbox">
         <span class="avatar">{{ auth.initial }}</span>
         <span class="uname">{{ auth.name }}</span>
+        <router-link v-if="auth.isAdmin" class="admin-entry" to="/admin" title="进入管理后台">管理后台</router-link>
         <button class="quit" type="button" title="退出登录" @click="signOut">退出</button>
       </div>
       <router-link class="btn btn-sm btn-primary" to="/setup">开始面试</router-link>
@@ -51,6 +71,11 @@ const MARK = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
   <circle cx="24" cy="16" r="2.2" fill="currentColor"/>
 </svg>`
 
+const ADMIN_MARK = `<svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+  <path d="M6 26V12l10-6 10 6v14" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M12 26v-7h8v7" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+</svg>`
+
 const route = useRoute()
 const router = useRouter()
 const app = useAppStore()
@@ -58,6 +83,8 @@ const auth = useAuthStore()
 
 const isRoom = computed(() => route.meta.dark === true)
 const isBare = computed(() => route.meta.bare === true)
+/** /admin 区域使用管理控制台顶栏，其余区域使用学员端顶栏 */
+const isAdminArea = computed(() => auth.isAdmin && route.path.startsWith('/admin'))
 
 async function signOut() {
   await auth.logout()
@@ -84,6 +111,24 @@ onUnmounted(() => timer && clearInterval(timer))
 
 <style>
 .room-mode { background: #0B1119; }
+
+/* ---------- 管理控制台顶栏（与学员端视觉区分：紫色系） ---------- */
+.admin-topbar { background: linear-gradient(90deg, #F7F3FB, #FDFCFF); border-bottom: 1px solid #E3D5F1; }
+.admin-mark { color: #6D3B8E !important; }
+.admin-topbar .nav a.on { color: #5B2A80; background: #F1E7F9; }
+.admin-topbar .userbox .avatar { background: linear-gradient(135deg, #6D3B8E, #9B5FC0); }
+.console-chip {
+  display: inline-flex; align-items: center; font-size: 11px; font-weight: 600;
+  letter-spacing: .08em; color: #6D3B8E; background: #F1E7F9;
+  border: 1px solid #DFCBEF; border-radius: 20px; padding: 4px 12px; white-space: nowrap;
+}
+
+/* 学员端里管理员的小入口：只是回管理后台的跳转，不占主导航 */
+.admin-entry {
+  font-size: 12px; color: #6D3B8E; background: #F1E7F9;
+  border: 1px solid #DFCBEF; border-radius: 14px; padding: 2px 10px; white-space: nowrap;
+}
+.admin-entry:hover { background: #E7D8F3; }
 
 /* 顶栏右侧的当前账号 */
 .userbox{
