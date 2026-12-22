@@ -162,7 +162,8 @@ public class InterviewService {
         int seq = allTurns.size();
 
         String type = skip ? null : engine.decide(a, round, s.getPendingFollowType());
-        if (!skip && "pressure".equals(s.getLevel()) && round < 2 && a.cov() >= 0.25 && type == null) {
+        // 压力强度对中低覆盖回答强制追问一轮；高分回答（引擎已判提前换题）不追加
+        if (!skip && "pressure".equals(s.getLevel()) && round < 2 && a.cov() >= 0.25 && a.cov() < 0.7 && type == null) {
             type = "deep";
         }
 

@@ -105,6 +105,7 @@ const httpApi = {
   /** 管理员：跨学员汇总与明细。非管理员调用返回 403。 */
   adminOverview: (biz = 'all') => http.get('/admin/overview', { params: { biz } }),
   adminSessions: (biz = 'all', limit = 30) => http.get('/admin/sessions', { params: { biz, limit } }),
+  adminSessionDetail: (id) => http.get(`/admin/sessions/${id}`),
   /** 用户管理：全部账号及训练概况。 */
   adminUsers: () => http.get('/admin/users'),
 

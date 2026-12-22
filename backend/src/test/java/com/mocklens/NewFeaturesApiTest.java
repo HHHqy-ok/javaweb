@@ -221,4 +221,25 @@ class NewFeaturesApiTest {
         JsonNode fl = getJson("/api/admin/feedback", admin, 200);
         assertTrue(fl.size() >= 1);
     }
+
+    /** 管理端场次明细的只读下钻：管理员可看固化报告，学员被拒，不存在的场次 404。 */
+    @Test
+    void adminSessionDetailReadOnlyDrilldown() throws Exception {
+        String token = reg("student", null);
+        String admin = reg("admin", "MOCKLENS-ADMIN-2026");
+        String sid = finishOneSession(token);
+
+        JsonNode d = getJson("/api/admin/sessions/" + sid, admin, 200);
+        assertEquals(sid, d.get("id").asText());
+        assertTrue(d.has("nickname") && d.has("positionName"), "应带学员与岗位信息");
+        assertEquals("FINISHED", d.get("status").asText());
+        assertTrue(d.has("report") && !d.get("report").isNull(), "已结算场次应带固化报告");
+        assertTrue(d.get("report").has("evidence") && d.get("report").has("dimRank"),
+                "报告应包含逐题证据与六维排名");
+
+        // 学员访问管理端下钻：403
+        getJson("/api/admin/sessions/" + sid, token, 403);
+        // 不存在的场次：404
+        getJson("/api/admin/sessions/no-such-id", admin, 404);
+    }
 }

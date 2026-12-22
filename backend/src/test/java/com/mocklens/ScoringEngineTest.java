@@ -105,7 +105,13 @@ class ScoringEngineTest {
         Kb.Question q = kb.question("be-01").orElseThrow();
         Kb.Position pos = kb.position("be").orElseThrow();
         Analysis good = engine.analyze(GOOD, q, pos, null);
-        assertEquals("deep", engine.decide(good, 0, null));
+
+        // 高分提前换题：首答覆盖率高且几乎没有漏点，直接收题，不再硬凑两轮追问
+        assertNull(engine.decide(good, 0, null), "高分首答应提前换题");
+        // 中低覆盖回答仍按规则追问
+        Analysis mid = engine.analyze("我先看了一下日志，大概是缓存的问题吧。", q, pos, null);
+        assertNotNull(engine.decide(mid, 0, null), "中等回答仍应被追问");
+        // 无论什么档位，最多两轮追问后必须换题
         assertNull(engine.decide(good, 2, "deep"));
     }
 

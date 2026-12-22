@@ -4,6 +4,7 @@ import com.mocklens.domain.UserEntity;
 import com.mocklens.service.AdminService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,6 +30,12 @@ public class AdminController {
     public Map<String, Object> overview(HttpServletRequest req,
                                         @RequestParam(required = false) String biz) {
         return admin.overview(requireUser(req), biz);
+    }
+
+    /** 单场报告只读下钻：给运营方查看某一场的固化报告，不重新算分。 */
+    @GetMapping("/sessions/{id}")
+    public Map<String, Object> sessionDetail(@PathVariable String id, HttpServletRequest req) {
+        return admin.sessionDetail(requireUser(req), id);
     }
 
     @GetMapping("/sessions")

@@ -111,6 +111,42 @@ public class AdminService {
         return out;
     }
 
+    /** 单场报告的只读下钻：复用 finish 时固化的 reportJson，不重新算分、不改口径。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> sessionDetail(UserEntity caller, String id) {
+        requireAdmin(caller);
+        SessionEntity s = sessions.findById(id)
+                .orElseThrow(() -> ApiException.notFound("场次不存在：" + id));
+        String nick = users.findById(s.getOwnerId())
+                .map(UserEntity::getNickname).orElse("已注销");
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", s.getId());
+        m.put("nickname", nick);
+        m.put("positionId", s.getPositionId());
+        m.put("positionName", posName(s.getPositionId()));
+        m.put("bizLine", nz(s.getBizLine()));
+        m.put("source", nz(s.getSource()));
+        m.put("level", s.getLevel());
+        m.put("mode", nz(s.getMode()));
+        m.put("status", s.getStatus());
+        m.put("questionCount", s.getQuestionCount());
+        m.put("startedAt", s.getStartedAt());
+        m.put("endedAt", s.getEndedAt());
+        m.put("total", s.getTotal());
+        m.put("grade", s.getGrade());
+        // 报告正文：dims / dimRank / highlights / weak / evidence 等固化字段
+        if (s.getReportJson() != null && !s.getReportJson().isBlank()) {
+            try {
+                m.put("report", mapper.readValue(s.getReportJson(), Map.class));
+            } catch (Exception e) {
+                m.put("report", null);
+            }
+        } else {
+            m.put("report", null);
+        }
+        return m;
+    }
+
     /** 用户管理：管理员查看全部账号及其训练概况，支撑多用户运营。 */
     @Transactional(readOnly = true)
     public Map<String, Object> users(UserEntity caller) {

@@ -195,7 +195,7 @@ onMounted(async () => {
 })
 
 const practical = [
-  { title: '没有真实压力：背题能答，被追问就卡', pain: '看着题目想答案，三秒内开口会暴露层层追问下的空白。', impl: '覆盖率驱动的三类追问：浅答引导、深答下压、偏题拉回；每题至多两轮。', evidence: 'RoomView.vue 作答区 + ScoringEngine.decide；报告中逐轮保留追问与原话。' },
+  { title: '没有真实压力：背题能答，被追问就卡', pain: '看着题目想答案，三秒内开口会暴露层层追问下的空白。', impl: '覆盖率驱动的三类追问：浅答引导、深答下压、偏题拉回；每题至多两轮，答得到位可提前换题。', evidence: 'RoomView.vue 作答区 + ScoringEngine.decide；报告中逐轮保留追问与原话。' },
   { title: '反馈滞后主观：只说“讲得不好”', pain: '练完拿到一个分数，不知道哪句没讲到位。', impl: '六维评分与证据链：每个维度展开到题目、要点标签、命中词与用户原话。', evidence: 'ReportView.vue 证据链；ScoringEngine.analyze；ApiIntegrationTest 完整作答用例。' },
   { title: '岗位针对性弱：所有岗位一套标准', pain: '用 Java 后端的口径去评产品、运营，结论失真。', impl: '10 套岗位权重 + 10 套 caliber 判定口径 + 同岗位 172 道题按题型配比组卷。', evidence: 'knowledge-base.json positions[].weight / caliber；MetaController /kb/questions。' },
   { title: '综合能力评估不足：软实力凭感觉', pain: '表达与应变被写成“自信度”这类不可复核标签。', impl: '句长、填充词、结构词、语速四项可计算指标，落到表达与沟通维度。', evidence: 'ScoringEngine.analyze 四指标；AboutView 方法与边界页。' }
@@ -223,7 +223,7 @@ const integrity = [
 ]
 const hard = [
   { title: '要点加权的六维评分引擎', detail: '题目要点带权重与同义词，命中后按维度聚合；不是简单关键词计数，空泛回答与完整回答有稳定分差。', proof: 'ScoringEngine.java；ScoringEngineTest.java（5 例口径回归）' },
-  { title: '覆盖率驱动的多轮追问', detail: '覆盖率低于 32% 引导、高于 58% 下压、中间换角度；每题最多两轮，追问方向可复现。', proof: 'ScoringEngine.decide；ApiIntegrationTest 作答到结算链路' },
+  { title: '覆盖率驱动的多轮追问', detail: '覆盖率低于 32% 引导、高于 58% 下压、中间换角度；每题最多两轮，覆盖率达标且几乎无漏点时提前换题，追问方向可复现。', proof: 'ScoringEngine.decide；ApiIntegrationTest 作答到结算链路' },
   { title: '十岗差异化权重与判定口径', detail: '岗位模型不仅换题，还换六维权重、JD 术语表与 caliber 文案；同一回答在不同岗位得分不同。', proof: 'knowledge-base.json positions；MetaController /api/meta' },
   { title: '大模型双链路降级', detail: '规则定追问方向、模型只改措辞；未配置 Key、超时、返回格式异常均退回模板，评分不变。', proof: 'LlmInterviewer.java；LlmInterviewerTest / OpenAiCompatClientTest（16 例）' },
   { title: '账号隔离与本地持久化', detail: 'PBKDF2 加盐派生密码、随机令牌 7 天有效；会话表 ownerId 隔离，越权返回 404；H2 文件库可切 MySQL。', proof: 'AuthInterceptor.java；AuthService.java；ApiIntegrationTest 鉴权与越权用例' }

@@ -1518,6 +1518,9 @@ export const offlineApi = {
   adminSessions: async () => {
     throw fail('在线体验版不含多用户汇总，请使用可运行系统的管理员账号登录', 403)
   },
+  adminSessionDetail: async () => {
+    throw fail('在线体验版不含多用户汇总，请使用可运行系统的管理员账号登录', 403)
+  },
   adminUsers: async () => {
     throw fail('在线体验版不含多用户管理，请使用可运行系统的管理员账号登录', 403)
   },

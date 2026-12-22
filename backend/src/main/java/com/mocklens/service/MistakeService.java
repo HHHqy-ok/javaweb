@@ -78,8 +78,15 @@ public class MistakeService {
                     return n;
                 });
                 if (tags.isEmpty()) {
-                    // 该题本轮不再缺考点：自动标记已掌握
+                    // 该题本轮不再缺考点：自动标记已掌握。
+                    // 高分提前换题后，首答即满覆盖的题也会走到这里（此前只有旧错题会命中），
+                    // 新建实体必须补齐非空列（question_text），否则插入直接 500。
                     if (!m.isMastered()) {
+                        m.setPos(s.getPositionId());
+                        Object q0 = ev.get("q");
+                        String qText = q0 == null ? "" : String.valueOf(q0);
+                        m.setQuestionText(qText.isBlank() ? "(题干缺失)" : qText);
+                        kb.question(qid).ifPresent(qq -> m.setRef(qq.ref()));
                         m.setMastered(true);
                         m.setUpdatedAt(System.currentTimeMillis());
                         mistakes.save(m);

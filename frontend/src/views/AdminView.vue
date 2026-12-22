@@ -87,16 +87,62 @@
           <h3 class="ph"><span>05</span>最近场次明细</h3>
           <div class="table-scroll">
             <table class="grid">
-              <thead><tr><th>学员</th><th>岗位</th><th>业务线</th><th>来源</th><th>强度</th><th>总分</th><th>等级</th></tr></thead>
+              <thead><tr><th>学员</th><th>岗位</th><th>业务线</th><th>来源</th><th>强度</th><th>总分</th><th>等级</th><th>操作</th></tr></thead>
               <tbody>
                 <tr v-for="s in rows" :key="s.id">
                   <td>{{ s.nickname }}</td><td>{{ s.positionName }}</td>
                   <td>{{ bizName(s.bizLine) }}</td><td>{{ sourceName(s.source) }}</td>
                   <td>{{ levelName(s.level) }}</td><td>{{ s.total }}</td><td>{{ s.grade }}</td>
+                  <td><button class="detail-btn" @click="openDetail(s.id)">{{ detail?.id === s.id ? '收起' : '详情' }}</button></td>
                 </tr>
-                <tr v-if="!rows.length"><td colspan="7" class="empty">暂无数据</td></tr>
+                <tr v-if="!rows.length"><td colspan="8" class="empty">暂无数据</td></tr>
               </tbody>
             </table>
+          </div>
+
+          <!-- 只读下钻：单场固化报告 -->
+          <div v-if="detail" class="detail">
+            <div v-if="detailLoading" class="loading-inline">正在读取报告…</div>
+            <template v-else>
+              <div class="d-head">
+                <b>{{ detail.nickname }}</b>
+                <span>{{ detail.positionName }}</span>
+                <span>{{ bizName(detail.bizLine) }} · {{ sourceName(detail.source) }} · {{ levelName(detail.level) }}</span>
+                <span class="d-total">{{ detail.total }} 分 / {{ detail.grade }} 等级</span>
+              </div>
+              <div v-if="!detail.report" class="d-none">该场次暂无固化报告（可能未结算完成）。</div>
+              <template v-else>
+                <div class="d-dims">
+                  <div class="dim" v-for="d in detail.report.dimRank || []" :key="d.key">
+                    <span class="dim-n">{{ d.name }}</span>
+                    <div class="dim-track"><div class="dim-fill" :style="{ width: (d.v || 0) + '%' }" /></div>
+                    <b>{{ d.v }}</b>
+                  </div>
+                </div>
+                <div class="d-sec" v-if="(detail.report.highlights || []).length">
+                  <h4>回答亮点（学员原话摘录）</h4>
+                  <div class="d-item" v-for="(h, i) in detail.report.highlights" :key="'h' + i">
+                    <b>{{ h.q }}</b>
+                    <p>“{{ h.quote }}”</p>
+                    <small>覆盖 {{ h.cov }}% · 命中：{{ (h.hits || []).join('、') || '—' }}</small>
+                  </div>
+                </div>
+                <div class="d-sec" v-if="(detail.report.weak || []).length">
+                  <h4>薄弱环节</h4>
+                  <div class="d-item" v-for="(w, i) in detail.report.weak" :key="'w' + i">
+                    <b>{{ w.q }}</b>
+                    <small>覆盖 {{ w.cov }}% · 缺失：{{ (w.missing || []).join('、') || '—' }}</small>
+                  </div>
+                </div>
+                <div class="d-sec" v-if="(detail.report.evidence || []).length">
+                  <h4>逐题证据</h4>
+                  <div class="d-item" v-for="(e, i) in detail.report.evidence" :key="'e' + i">
+                    <b>{{ e.q }}</b>
+                    <small>{{ e.rounds }} 轮作答 · 覆盖 {{ e.cov }}%（{{ e.hitN }}/{{ e.allN }} 个要点）· 命中：{{ (e.hits || []).join('、') || '—' }} · 缺失：{{ (e.missing || []).join('、') || '—' }}</small>
+                  </div>
+                </div>
+              </template>
+            </template>
           </div>
         </section>
 
@@ -222,6 +268,24 @@ function switchBiz(v) {
   load()
 }
 
+/* ---------- 场次明细：只读下钻 ---------- */
+const detail = ref(null)
+const detailLoading = ref(false)
+
+async function openDetail(id) {
+  if (detail.value?.id === id) { detail.value = null; return }
+  detailLoading.value = true
+  detail.value = { id }
+  try {
+    detail.value = await api.adminSessionDetail(id)
+  } catch (e) {
+    error.value = e?.message || '读取报告失败'
+    detail.value = null
+  } finally {
+    detailLoading.value = false
+  }
+}
+
 syncTabFromRoute()
 watch(() => route.query.tab, syncTabFromRoute)
 onMounted(load)
@@ -279,5 +343,21 @@ h1 { margin: 10px 0 14px; font-size: 34px; }
 .role { border-radius: 999px; padding: 2px 10px; font-size: 12px; }
 .role.admin { background: #f3e9fb; color: #6d3b8e; border: 1px solid #d9c4ec; }
 .role.student { background: #edf2fe; color: #2b5ce6; border: 1px solid #c9d8fb; }
+.detail-btn { border: 1px solid #d8d0e4; background: #fff; color: #5b2a80; border-radius: 8px; padding: 3px 12px; font-size: 12px; cursor: pointer; }
+.detail-btn:hover { background: #f1e7f9; }
+.detail { margin-top: 18px; border: 1px solid #e3d5f1; border-radius: 12px; padding: 18px; background: #fdfcfe; }
+.loading-inline { color: #8895a6; font-size: 13px; padding: 8px 0; }
+.d-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.d-head b { font-size: 16px; color: #5b2a80; }
+.d-head span { font-size: 13px; color: #57657a; }
+.d-total { margin-left: auto; font-size: 18px; font-weight: 700; color: #5b2a80; }
+.d-none { color: #96a3b4; font-size: 13px; padding: 8px 0; }
+.d-dims { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 28px; margin-bottom: 16px; }
+.d-sec { margin-top: 14px; }
+.d-sec h4 { margin: 0 0 8px; font-size: 13.5px; color: #41546d; }
+.d-item { border-left: 3px solid #d9c4ec; padding: 6px 12px; margin-bottom: 8px; background: #fff; border-radius: 0 8px 8px 0; }
+.d-item b { display: block; font-size: 13px; color: #1b2330; line-height: 1.5; }
+.d-item p { margin: 4px 0; font-size: 12.5px; color: #5b2a80; line-height: 1.6; }
+.d-item small { display: block; font-size: 11.5px; color: #8895a6; line-height: 1.6; }
 @media (max-width: 760px) { .two-col { grid-template-columns: 1fr; } }
 </style>

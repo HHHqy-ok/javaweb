@@ -175,6 +175,12 @@ public class ScoringEngine {
     public String decide(Analysis a, int round, String lastType) {
         if (round >= 2) return null;
 
+        // 高分提前换题：首答就答到位（覆盖率高、几乎无漏点）不再硬凑追问；
+        // 追问一轮后答得足够好，也少问一轮，减少作答疲劳。
+        // 压力强度下由 InterviewService 对中低覆盖回答继续强制深挖，优秀回答同样放行。
+        if (round == 0 && a.cov() >= 0.7 && a.missTags().size() <= 1) return null;
+        if (round == 1 && a.cov() >= 0.6) return null;
+
         // 几乎没答上来（「不知道」「没做过」，十来个字）：第一轮必须给一次台阶，不能直接换题。
         // 原实现这里直接 return null，于是每道题面试官都只会说一句「行，这题就到这儿」——
         // 用户连续几题都只答几个字时，看到的就是"每题都说同一句话"。
