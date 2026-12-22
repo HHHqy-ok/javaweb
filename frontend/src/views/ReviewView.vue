@@ -126,7 +126,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { api, OFFLINE } from '../api'
 import { useAuthStore } from '../stores/auth'
 
