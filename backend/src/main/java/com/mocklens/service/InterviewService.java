@@ -78,7 +78,8 @@ public class InterviewService {
         if (picked.isEmpty()) throw ApiException.badRequest("该岗位暂无可用题目");
 
         SessionEntity s = new SessionEntity();
-        s.setId("s" + Long.toString(System.currentTimeMillis(), 36) + Integer.toString(random.nextInt(1296), 36));
+        // 96 位随机熵：同一毫秒并发开局也不会撞 sessionId（它还兼职换问法的种子）
+        s.setId("s" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 16));
         s.setOwnerId(ownerId);
         s.setPositionId(pos.id());
         s.setLevel(level);

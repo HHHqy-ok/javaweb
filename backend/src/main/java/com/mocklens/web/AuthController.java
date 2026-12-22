@@ -32,6 +32,15 @@ public class AuthController {
 
     public record LoginReq(String username, String password) {}
 
+    public record ProfileReq(String nickname, String bizLine) {}
+
+    /** 修改个人资料：昵称、业务线。业务线切换支撑同一账号服务多个业务。 */
+    @PostMapping("/profile")
+    public Map<String, Object> profile(@RequestBody ProfileReq req, HttpServletRequest http) {
+        UserEntity u = (UserEntity) http.getAttribute("user");
+        return auth.updateProfile(u, req.nickname(), req.bizLine());
+    }
+
     @PostMapping("/register")
     public ResponseEntity<Map<String, Object>> register(@RequestBody RegisterReq req) {
         return ResponseEntity.status(HttpStatus.CREATED)

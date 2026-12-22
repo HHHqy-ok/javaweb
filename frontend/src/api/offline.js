@@ -1518,6 +1518,53 @@ export const offlineApi = {
   adminSessions: async () => {
     throw fail('在线体验版不含多用户汇总，请使用可运行系统的管理员账号登录', 403)
   },
+  adminUsers: async () => {
+    throw fail('在线体验版不含多用户管理，请使用可运行系统的管理员账号登录', 403)
+  },
+
+  // 选岗追问：离线版用本地知识库 + 固定规则话术兜底
+  adviceAsk: async (payload = {}) => {
+    const q = String(payload?.question || '').trim()
+    if (!q) throw fail('请输入你想追问的问题', 400)
+    const pid = payload?.positionId
+    if (!pid) {
+      return {
+        question: q,
+        biz: payload?.biz || 'all',
+        candidates: POS.slice(0, 3).map((p) => ({ id: p.id, name: p.name, fit: 60, times: 0, avg: 0 })),
+        source: 'kb',
+        answer: '在线体验版没有云端成绩：先从上面几个岗位各练一场建立基线，适配度排行会随成绩更新。'
+      }
+    }
+    const p = pById.get(pid)
+    if (!p) throw fail('未知岗位：' + pid, 400)
+    const jd = (p.jd || []).slice(0, 4).join('、')
+    const weight = Object.keys(p.weight || {}).length
+    return {
+      question: q,
+      positionId: p.id,
+      positionName: p.name,
+      times: 0, avg: 0, best: 0, fit: 60, focusDims: [],
+      source: 'kb',
+      answer: `${p.name}：${jd ? '核心要求是 ' + jd + '。' : ''}评估覆盖 ${weight} 个能力维度。` +
+        (/薪|钱/.test(q) ? `薪资区间 ${p.salary || '以招聘市场为准'}，适配度比薪资更值得先看。` :
+          /准备|怎么|练/.test(q) ? '准备路径：先补薄弱维度的知识条目，再按权重最高的维度专项重练，最后全真模考一次对比分差。' :
+          /难|好进|卷/.test(q) ? '难度因人而异：先用标准强度完整跑一场，拿真实数据说话。' :
+          '建议聚焦三个问题：这个岗看重什么、我现在差在哪、下一步练什么。')
+    }
+  },
+
+  // 离线版资料只支持改昵称
+  updateProfile: async (payload = {}) => {
+    const u = requireUser()
+    const nick = String(payload?.nickname || '').trim()
+    if (nick) {
+      if (nick.length > 16) throw fail('昵称最多 16 个字', 400)
+      u.nickname = nick
+      save()
+    }
+    return userView(u)
+  },
 
   resumeParse: async (file) => {
     const name = file?.name || 'resume'

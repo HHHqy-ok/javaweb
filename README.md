@@ -157,7 +157,7 @@ cd 源码/backend
 mvn test
 ```
 
-当前结果：**56 个用例全部通过**（评分引擎、接口集成、能力成长、业务线角色、模型话术、选岗决策）。
+当前结果：**63 个用例全部通过**（评分引擎、接口集成、能力成长、业务线角色、模型话术、选岗决策、选岗追问与账号安全）。
 
 | 测试类 | 覆盖内容 |
 |---|---|
@@ -167,6 +167,7 @@ mvn test
 | `BizRoleTest` | 管理员注册邀请码校验、业务线岗位白名单、岗位化追问风格差异、跨账号隔离 |
 | `LlmInterviewerTest` / `OpenAiCompatClientTest` | 岗位画像注入提示词、模型不可用时规则话术降级、OpenAI 兼容客户端解析 |
 | `AdviceApiTest` | 选岗适配度排行降序与零值、下一场计划字段、业务线白名单过滤、账号隔离、未登录 401 |
+| `AdviceAskApiTest` | 选岗追问（指定岗位/跨岗位比较/空问题 400/未知岗位 400/未登录 401）、资料修改、管理员用户列表 403 边界、登录连续失败锁定 |
 
 集成测试使用内存 H2（`jdbc:h2:mem:mocklens-*-test`），不会污染运行库。端到端与 UI 走查脚本见 `tests/`，原始结果在 `tests/results/`。
 
@@ -199,8 +200,13 @@ mvn test
 | DELETE | `/api/sessions/{id}` | 删除记录 | 是 |
 | GET | `/api/stats/overview\|radar\|trend\|weakness` | 能力成长分析（总览/雷达/趋势/弱项） | 是 |
 | GET | `/api/admin/overview\|sessions` | 管理员跨学员汇总（仅 admin 角色） | 是 |
+| GET | `/api/admin/users` | 用户管理：全部账号及训练概况（仅 admin 角色） | 是 |
 | GET | `/api/advice/positions?biz=` | 岗位适配度排行 | 是 |
 | GET | `/api/advice/next?biz=` | 下一场训练计划（岗位/强度/聚焦维度/追问风格） | 是 |
+| POST | `/api/advice/ask` | 选岗追问：围绕岗位继续提问，模型不可用时规则话术兜底 | 是 |
+| POST | `/api/auth/profile` | 修改昵称与业务线（多业务切换） | 是 |
+
+> 账号安全：同一账号连续 5 次登录失败将临时锁定 10 分钟（内存级，返回 429）。
 
 ---
 

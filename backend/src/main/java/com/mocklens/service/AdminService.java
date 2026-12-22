@@ -75,8 +75,7 @@ public class AdminService {
 
     /** 明细：管理员可按业务线查看已完成的场次，字段与训练档案一致，便于现场对账。 */
     @Transactional(readOnly = true)
-    public Map<String, Object> sessions(UserEntity caller, String bizFilter, int limit) {
-        requireAdmin(caller);
+    public Map<String, Object> sessions(UserEntity caller, String bizFilter, int limit) {        requireAdmin(caller);
         int n = Math.max(1, Math.min(100, limit));
         List<SessionEntity> rows = sessions.findAllByOrderByStartedAtDesc().stream()
                 .filter(s -> "FINISHED".equals(s.getStatus()))
@@ -104,6 +103,51 @@ public class AdminService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
         out.put("total", items.size());
+        return out;
+    }
+
+    /** 用户管理：管理员查看全部账号及其训练概况，支撑多用户运营。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> users(UserEntity caller) {
+        requireAdmin(caller);
+        List<UserEntity> allUsers = users.findAll();
+        List<SessionEntity> all = sessions.findAllByOrderByStartedAtDesc();
+        Map<String, List<SessionEntity>> byOwner = new LinkedHashMap<>();
+        for (SessionEntity s : all) {
+            if (s.getOwnerId() != null) byOwner.computeIfAbsent(s.getOwnerId(), k -> new ArrayList<>()).add(s);
+        }
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (UserEntity u : allUsers) {
+            List<SessionEntity> mine = byOwner.getOrDefault(u.getId(), List.of());
+            List<SessionEntity> fin = mine.stream().filter(s -> "FINISHED".equals(s.getStatus())).toList();
+            int best = 0, sum = 0;
+            for (SessionEntity s : fin) {
+                int t = s.getTotal() == null ? 0 : s.getTotal();
+                sum += t;
+                best = Math.max(best, t);
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", u.getId());
+            m.put("username", u.getUsername());
+            m.put("nickname", u.getNickname());
+            m.put("role", nz(u.getRole()));
+            m.put("bizLine", nz(u.getBizLine()));
+            m.put("createdAt", u.getCreatedAt());
+            m.put("lastLoginAt", u.getLastLoginAt());
+            m.put("sessionCount", fin.size());
+            m.put("best", best);
+            m.put("avg", fin.isEmpty() ? 0 : Math.round(sum * 1f / fin.size()));
+            items.add(m);
+        }
+        // 练得多的排前面，空账号垫底
+        items.sort((a, b) -> Integer.compare((int) b.get("sessionCount"), (int) a.get("sessionCount")));
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("items", items);
+        out.put("total", items.size());
+        out.put("adminCount", allUsers.stream().filter(u -> "admin".equals(u.getRole())).count());
+        out.put("generatedAt", System.currentTimeMillis());
         return out;
     }
 

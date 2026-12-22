@@ -9,6 +9,7 @@ import com.mocklens.repo.SessionRepository;
 import com.mocklens.repo.UserRepository;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -49,6 +51,12 @@ public class AuthService {
     private final AuthTokenRepository tokens;
     private final SessionRepository sessions;
     private final SecureRandom random = new SecureRandom();
+
+    /** 登录失败锁定：同一账号连续 5 次失败锁 10 分钟（内存级，重启即清），防在线撞库。 */
+    private static final int MAX_LOGIN_FAILS = 5;
+    private static final long LOCK_MS = 10 * 60 * 1000L;
+    /** key=账号名，value={连续失败次数, 锁定截止时间}。 */
+    private final Map<String, long[]> loginFails = new ConcurrentHashMap<>();
 
     public AuthService(UserRepository users, AuthTokenRepository tokens, SessionRepository sessions) {
         this.users = users;
@@ -87,7 +95,10 @@ public class AuthService {
         }
 
         UserEntity u = new UserEntity();
-        u.setId("u" + Long.toString(System.currentTimeMillis(), 36) + Integer.toString(random.nextInt(1296), 36));
+        // 64 位随机熵，避免「同一毫秒 + 2 位随机」在并发注册时的撞 ID 可能
+        byte[] idBuf = new byte[8];
+        random.nextBytes(idBuf);
+        u.setId("u" + hex(idBuf));
         String wantedRole = (role == null || role.isBlank()) ? "student" : role.trim().toLowerCase();
         if (!wantedRole.equals("student") && !wantedRole.equals("admin")) {
             throw ApiException.badRequest("角色只能是 student 或 admin");
@@ -123,15 +134,53 @@ public class AuthService {
         UserEntity u = users.findByUsername(name)
                 .orElseThrow(() -> ApiException.unauthorized("账号或密码不正确"));
 
+        long now = System.currentTimeMillis();
+        long[] f = loginFails.get(name);
+        if (f != null && f[1] > now) {
+            long mins = Math.max(1, (f[1] - now) / 60000);
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "失败次数过多，账号已临时锁定，请约 " + mins + " 分钟后再试");
+        }
+
         String got = derive(pwd, u.getSalt());
         boolean ok = MessageDigest.isEqual(
                 got.getBytes(StandardCharsets.UTF_8),
                 u.getPasswordHash().getBytes(StandardCharsets.UTF_8));
-        if (!ok) throw ApiException.unauthorized("账号或密码不正确");
+        if (!ok) {
+            recordLoginFail(name, now);
+            throw ApiException.unauthorized("账号或密码不正确");
+        }
+        loginFails.remove(name);
 
-        u.setLastLoginAt(System.currentTimeMillis());
+        u.setLastLoginAt(now);
         users.save(u);
         return issue(u);
+    }
+
+    private void recordLoginFail(String name, long now) {
+        loginFails.compute(name, (k, v) -> {
+            long count = (v == null || (v[1] > 0 && v[1] <= now)) ? 0 : v[0];
+            return (count + 1 >= MAX_LOGIN_FAILS) ? new long[]{0, now + LOCK_MS} : new long[]{count + 1, 0};
+        });
+    }
+
+    /** 修改个人资料：昵称与业务线（支撑同一账号在多业务间切换）。 */
+    @Transactional
+    public Map<String, Object> updateProfile(UserEntity u, String nickname, String bizLine) {
+        if (nickname != null && !nickname.isBlank()) {
+            String nick = nickname.trim();
+            if (nick.length() > 16) throw ApiException.badRequest("昵称最多 16 个字");
+            u.setNickname(nick);
+        }
+        if (bizLine != null && !bizLine.isBlank()) {
+            String b = bizLine.trim();
+            if (!List.of("campus", "enterprise", "personal").contains(b)) {
+                throw ApiException.badRequest("未知业务线：" + b);
+            }
+            u.setBizLine(b);
+        }
+        users.save(u);
+        return userView(u);
     }
 
     @Transactional

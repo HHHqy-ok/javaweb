@@ -37,6 +37,12 @@ public class AdminController {
         return admin.sessions(requireUser(req), biz, limit);
     }
 
+    /** 用户管理：全部账号及训练概况。支撑多用户运营与现场核对。 */
+    @GetMapping("/users")
+    public Map<String, Object> users(HttpServletRequest req) {
+        return admin.users(requireUser(req));
+    }
+
     private UserEntity requireUser(HttpServletRequest req) {
         return (UserEntity) req.getAttribute("user");
     }

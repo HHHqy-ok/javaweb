@@ -105,6 +105,13 @@ const httpApi = {
   /** 管理员：跨学员汇总与明细。非管理员调用返回 403。 */
   adminOverview: (biz = 'all') => http.get('/admin/overview', { params: { biz } }),
   adminSessions: (biz = 'all', limit = 30) => http.get('/admin/sessions', { params: { biz, limit } }),
+  /** 用户管理：全部账号及训练概况。 */
+  adminUsers: () => http.get('/admin/users'),
+
+  /** 选岗追问：带 positionId 围绕该岗提问，不带则给跨岗位比较建议。 */
+  adviceAsk: (payload) => http.post('/advice/ask', payload),
+  /** 个人资料：昵称、业务线（多业务切换）。 */
+  updateProfile: (payload) => http.post('/auth/profile', payload),
 
   /** 简历上传：multipart，交给 axios 自动生成 boundary，不要手写 Content-Type。 */
   resumeParse: (file) => {

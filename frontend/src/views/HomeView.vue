@@ -82,6 +82,40 @@
     </section>
 
     <section class="sec">
+      <div class="sec-head">
+        <h2>选岗追问</h2>
+        <p>拿不准选哪个岗？直接问选岗顾问：这个岗看重什么、我现在差在哪、下一步练什么。</p>
+      </div>
+      <div class="card ask-card">
+        <div class="ask-row">
+          <select v-model="askPos" class="ask-pos">
+            <option value="">全部岗位（横向比较）</option>
+            <option v-for="p in positions" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+          <input
+            v-model="askQ"
+            class="ask-input"
+            placeholder="例如：这个岗位看重什么？我现在该怎么准备？"
+            @keyup.enter="ask"
+          />
+          <button class="btn btn-primary" :disabled="asking || !askQ.trim()" @click="ask">
+            {{ asking ? '顾问思考中…' : '提问' }}
+          </button>
+        </div>
+        <p v-if="askErr" class="ask-err">{{ askErr }}</p>
+        <div v-else-if="askA" class="ask-a">
+          <span class="ask-src">{{ askA.source === 'ai' ? 'AI 顾问' : '规则顾问' }}</span>
+          <p class="ask-answer">{{ askA.answer }}</p>
+          <em v-if="askA.positionName">围绕岗位：{{ askA.positionName }}</em>
+          <em v-else-if="askA.candidates?.length">
+            参考岗位：{{ askA.candidates.map((c) => c.name).join('、') }}
+          </em>
+        </div>
+        <p v-else class="ask-hint">回答基于你的真实成绩与岗位评估口径，不空谈；提问越具体，建议越可执行。</p>
+      </div>
+    </section>
+
+    <section class="sec">
       <div class="bank-cta">
         <div class="bc-main">
           <span class="bc-eyebrow">题库 · BANK</span>
@@ -145,6 +179,30 @@ const recs = ref([])
 const loading = ref(true)
 const error = ref('')
 
+/* 选岗追问 */
+const askPos = ref('')
+const askQ = ref('')
+const asking = ref(false)
+const askA = ref(null)
+const askErr = ref('')
+
+async function ask() {
+  if (!askQ.value.trim() || asking.value) return
+  asking.value = true
+  askErr.value = ''
+  askA.value = null
+  try {
+    askA.value = await api.adviceAsk({
+      positionId: askPos.value || null,
+      question: askQ.value
+    })
+  } catch (e) {
+    askErr.value = e.message
+  } finally {
+    asking.value = false
+  }
+}
+
 const last = computed(() => recs.value[0] || null)
 
 // 岗位按 group 分组展示（技术 / 数据产品设计 / 运营市场职能），顺序按知识库里的先后
@@ -186,3 +244,34 @@ async function load() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.ask-card { padding: 18px 20px; }
+.ask-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.ask-pos,
+.ask-input {
+  border: 1px solid var(--line, #d8d4c8);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 14px;
+  background: #fff;
+  color: inherit;
+}
+.ask-pos { max-width: 220px; }
+.ask-input { flex: 1 1 240px; min-width: 200px; }
+.ask-row .btn { flex-shrink: 0; }
+.ask-err { margin-top: 10px; color: #b3452e; font-size: 13px; }
+.ask-a { margin-top: 14px; border-top: 1px dashed var(--line, #d8d4c8); padding-top: 12px; }
+.ask-src {
+  display: inline-block;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-weak, #eef2ea);
+  color: var(--accent, #4a6741);
+  margin-bottom: 8px;
+}
+.ask-answer { margin: 6px 0; font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+.ask-a em { font-size: 12px; color: var(--muted, #8b877b); font-style: normal; }
+.ask-hint { margin-top: 10px; font-size: 12px; color: var(--muted, #8b877b); }
+</style>
