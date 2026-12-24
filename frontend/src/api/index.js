@@ -117,13 +117,17 @@ const httpApi = {
   /** 个人资料：昵称、业务线（多业务切换）。 */
   updateProfile: (payload) => http.post('/auth/profile', payload),
 
-  /** 面试官视角模式：开局 / 提问 / 换题 / 收卷。 */
-  interviewerStart: (positionId, qCount = 3) =>
-    http.post('/interviewer/start', { positionId: positionId || null, qCount }),
+  /** 面试官视角模式：开局 / 提问 / 换题 / 收卷。focusTag 非空进入专项盘问（v2.4）。 */
+  interviewerStart: (positionId, qCount = 3, focusTag = null) =>
+    http.post('/interviewer/start', { positionId: positionId || null, qCount, focusTag }),
   interviewerAsk: (id, question) => http.post(`/interviewer/${id}/ask`, { question }),
   interviewerNext: (id) => http.post(`/interviewer/${id}/next`),
   interviewerFinish: (id) => http.post(`/interviewer/${id}/finish`),
   interviewerLoopholes: () => http.get('/interviewer/loopholes'),
+
+  /** 管理端 v2.4：删除学员账号（级联清理）/ 学员漏洞生命周期视图。 */
+  adminDeleteUser: (id) => http.delete(`/admin/users/${id}`),
+  adminUserLoopholes: (id) => http.get(`/admin/users/${id}/loopholes`),
 
   /** 错题本：同步 / 列表 / 汇总 / 标记掌握。 */
   mistakesSync: () => http.post('/mistakes/sync'),

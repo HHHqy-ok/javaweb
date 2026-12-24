@@ -210,6 +210,11 @@
             {{ r.title }}<i>{{ posShort(r.pos) }}</i>
           </span>
         </div>
+        <div v-if="rep.plan.drill" class="refs drill-hint">
+          <h4>面试官线漏洞提醒</h4>
+          <p>{{ rep.plan.drill.note }}</p>
+          <button class="btn-ghost" type="button" @click="goDrill">去专项盘问</button>
+        </div>
       </section>
 
       <section class="sec">
@@ -389,6 +394,11 @@ const catStyle = (key) => {
 }
 const refTitle = (id) => rep.value?.plan?.refs?.find((r) => r.id === id)?.title || '本题'
 const posShort = (id) => positions.value.find((p) => p.id === id)?.short || ''
+/** 一键跳到面试官线专项盘问（v2.4 计划打通）：带上第一场要盘的考点。 */
+const goDrill = () => {
+  const tags = rep.value?.plan?.drill?.tags || []
+  router.push({ path: '/interviewer', query: { focus: tags[0] || '' } })
+}
 
 function print() {
   window.print()

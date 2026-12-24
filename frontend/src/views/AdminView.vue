@@ -158,7 +158,8 @@
             <table class="grid">
               <thead><tr><th>账号</th><th>昵称</th><th>角色</th><th>业务线</th><th>状态</th><th>注册时间</th><th>最近登录</th><th>场次</th><th>最高分</th><th>平均分</th><th>操作</th></tr></thead>
               <tbody>
-                <tr v-for="u in users" :key="u.id">
+                <template v-for="u in users" :key="u.id">
+                <tr>
                   <td>{{ u.username }}</td><td>{{ u.nickname || '—' }}</td>
                   <td><span class="role" :class="u.role">{{ u.role === 'admin' ? '管理员' : '学员' }}</span></td>
                   <td>{{ bizName(u.bizLine) }}</td>
@@ -169,10 +170,27 @@
                     <template v-if="u.role !== 'admin'">
                       <button class="detail-btn" @click="toggleUser(u)">{{ u.enabled === false ? '启用' : '停用' }}</button>
                       <button class="detail-btn" @click="resetPwd(u)">重置密码</button>
+                      <button class="detail-btn" @click="showLoopholes(u)">漏洞</button>
+                      <button class="detail-btn danger" @click="removeUser(u)">删除</button>
                     </template>
                     <span v-else class="op-none">—</span>
                   </td>
                 </tr>
+                <tr v-if="lhFor === u.id" class="inline-editor">
+                  <td colspan="11">
+                    <div v-if="lhLoading" class="ed-note">加载中…</div>
+                    <template v-else>
+                      <small class="ed-note">漏洞档案（{{ lhData.total }} 条，未修复 {{ lhData.open }} 条）——发现 → 盘问验证 → 已修复</small>
+                      <div v-if="!lhData.total" class="ed-note">该学员暂无漏洞记录（完成面试官模式互证后产生）。</div>
+                      <div v-for="it in lhData.items" :key="it.tag" class="lh-row">
+                        <span class="role" :class="it.status === '已修复' ? 'on' : it.status === '盘问验证中' ? 'mid' : 'off'">{{ it.status }}</span>
+                        <b>{{ it.tag }}</b>
+                        <span class="lh-meta">问出 {{ it.probedCount }} / 漏掉 {{ it.missedCount }} · 掌握度 {{ it.mastery == null ? '—' : it.mastery }} · {{ shortTime(it.foundAt) }}</span>
+                      </div>
+                    </template>
+                  </td>
+                </tr>
+                </template>
                 <tr v-if="!users.length"><td colspan="11" class="empty">暂无账号</td></tr>
               </tbody>
             </table>
@@ -406,6 +424,36 @@ async function toggleUser(u) {
   }
 }
 
+/* ---------- v2.4：账号删除 / 学员漏洞视图 ---------- */
+const lhFor = ref(null)
+const lhLoading = ref(false)
+const lhData = ref({ items: [], total: 0, open: 0 })
+
+async function showLoopholes(u) {
+  if (lhFor.value === u.id) { lhFor.value = null; return }
+  lhFor.value = u.id
+  lhLoading.value = true
+  try {
+    lhData.value = await api.adminUserLoopholes(u.id)
+  } catch (e) {
+    error.value = e?.message || '读取漏洞档案失败'
+    lhFor.value = null
+  } finally {
+    lhLoading.value = false
+  }
+}
+
+async function removeUser(u) {
+  if (!confirm(`确定删除账号「${u.username}」？其全部训练数据（${u.sessionCount} 场次、错题、目标等）将一并清除，不可恢复。`)) return
+  try {
+    await api.adminDeleteUser(u.id)
+    users.value = users.value.filter((x) => x.id !== u.id)
+    loadAudit()
+  } catch (e) {
+    error.value = e?.message || '删除失败'
+  }
+}
+
 async function resetPwd(u) {
   if (!confirm(`确定重置「${u.username}」的密码？将生成临时密码。`)) return
   try {
@@ -532,6 +580,12 @@ h1 { margin: 10px 0 14px; font-size: 34px; }
 .role.student { background: #edf2fe; color: #2b5ce6; border: 1px solid #c9d8fb; }
 .role.on { background: #e8f7ee; color: #0e9f6e; border: 1px solid #bfe8d2; }
 .role.off { background: #fdecec; color: #d9483b; border: 1px solid #f5c6c2; }
+.role.mid { background: #fff7e0; color: #b7791f; border: 1px solid #f2dfae; }
+.lh-row { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 12.5px; border-bottom: 1px dashed var(--line-2); }
+.lh-row b { color: var(--ink); }
+.lh-meta { color: var(--ink-2); font-size: 12px; }
+.detail-btn.danger { color: #d9483b; border-color: #f5c6c2; }
+.detail-btn.danger:hover { background: #fdecec; }
 .role.warn { background: #fff4e8; color: #b26b00; border: 1px solid #ffd7a8; }
 .role.act { display: inline-block; }
 .ops { white-space: nowrap; }

@@ -46,16 +46,20 @@ public class InterviewService {
     private final SessionRepository sessions;
     private final TurnRepository turns;
     private final ObjectMapper mapper;
+    // v2.4：下一场计划与面试官线漏洞档案打通
+    private final com.mocklens.repo.LoopholeRepository loopholes;
     private final Random random = new Random();
 
     public InterviewService(KnowledgeBaseService kb, ScoringEngine engine, LlmInterviewer interviewer,
-                            SessionRepository sessions, TurnRepository turns, ObjectMapper mapper) {
+                            SessionRepository sessions, TurnRepository turns, ObjectMapper mapper,
+                            com.mocklens.repo.LoopholeRepository loopholes) {
         this.kb = kb;
         this.engine = engine;
         this.interviewer = interviewer;
         this.sessions = sessions;
         this.turns = turns;
         this.mapper = mapper;
+        this.loopholes = loopholes;
     }
 
     /* ============================================================
@@ -431,6 +435,23 @@ public class InterviewService {
         rep.put("dimRank", dimRank);
         rep.put("evidence", evidence);
         rep.put("plan", buildPlan(dimRank, weak, pos));
+        // v2.4 口径打通：下一场计划引用面试官线的未修复漏洞，提示去专项盘问
+        try {
+            List<com.mocklens.domain.LoopholeEntity> open = loopholes
+                    .findByOwnerIdOrderByFoundAtDesc(s.getOwnerId())
+                    .stream().filter(lp -> !lp.isResolved() && lp.getProbedCount() < 2)
+                    .limit(2).toList();
+            if (!open.isEmpty()) {
+                List<String> tags = open.stream().map(com.mocklens.domain.LoopholeEntity::getTag).toList();
+                Map<String, Object> drill = new LinkedHashMap<>();
+                drill.put("tags", tags);
+                drill.put("note", "面试官线漏洞档案里还有 " + open.size() + " 个未修复考点（"
+                        + String.join("、", tags) + "）——去面试官模式对它们做一场专项盘问，问出来了会自动推进修复。");
+                ((Map<String, Object>) rep.get("plan")).put("drill", drill);
+            }
+        } catch (Exception ignored) {
+            /* 漏洞档案缺失不影响报告主链路 */
+        }
 
         s.setStatus("FINISHED");
         s.setEndedAt((Long) rep.get("endedAt"));

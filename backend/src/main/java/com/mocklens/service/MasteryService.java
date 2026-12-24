@@ -220,8 +220,12 @@ public class MasteryService {
         if (slope < 0.2) {
             out.put("predictSessions", null);
             out.put("predictedAt", null);
+            // 结论口径统一：拟合度不足（R²<0.5）时先承认趋势不可靠，再谈下滑
+            boolean noisy = fit[2] < 0.5;
             out.put("message", slope <= -0.2
-                    ? "近几场成绩在下滑，先按弱项清单补考点，趋势回升后会重新给出预测。"
+                    ? (noisy
+                        ? "近几场成绩起伏较大，暂时看不出可靠趋势；先按弱项清单补考点，多练几场趋势稳定后再给预测。"
+                        : "近几场成绩在下滑，先按弱项清单补考点，趋势回升后会重新给出预测。")
                     : "近几场成绩基本平稳，按当前斜率还看不到明确的达标时间，多练几场建立趋势。");
             return out;
         }

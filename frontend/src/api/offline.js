@@ -1622,7 +1622,7 @@ function ivDb() {
 }
 
 /** 开局一位候选人：得分权重最低的 40% 考点主动交代，其余藏着等追问（浅层/深层分层，与后端同口径）。 */
-function ivOpenQuestion(q) {
+function ivOpenQuestion(q, focusTag) {
   const pts = (q.points || []).slice().sort((a, b) => (a.w || 0) - (b.w || 0))
   const leakN = Math.max(1, Math.round(pts.length * 0.4))
   const leaked = [...new Set(pts.slice(0, leakN).map((p) => p.tag))]
@@ -1631,7 +1631,7 @@ function ivOpenQuestion(q) {
   const depth = {}
   const shallowN = hidden.length <= 1 ? hidden.length : Math.ceil(hidden.length / 2)
   hiddenPts.forEach((p, i) => { depth[p.tag] = i < shallowN ? 1 : 2 })
-  return {
+  const iq = {
     qid: q.id,
     qText: q.q,
     points: q.points || [],
@@ -1644,6 +1644,15 @@ function ivOpenQuestion(q) {
     rounds: [],
     lastAsk: null
   }
+  // 专项盘问：指定考点从「已说出」改为「浅层隐藏」（与后端 v2.4 同口径）
+  const ft = (focusTag || '').trim()
+  if (ft && iq.points.some((p) => p.tag === ft)) {
+    iq.leaked = iq.leaked.filter((t) => t !== ft)
+    if (!iq.hidden.includes(ft)) iq.hidden.unshift(ft)
+    iq.depth[ft] = 1
+    iq.hiddenAtOpen = iq.hidden.length
+  }
+  return iq
 }
 
 const ivOpeningAnswer = (iq) => {
@@ -1666,13 +1675,17 @@ const ivReply = (hits, depth, gated, repeat, noHitRounds) => {
   return head + hits.map((t) => `「${t}」`).join('') + '。这块我确实该说到的。'
 }
 
-const ivTip = (hits, structured, repeat, left, gated, depth) => {
+const ivTip = (hits, structured, repeat, left, gated, depth, missBefore = 0, leaked = []) => {
   if (gated) return '深层要点现在还问不出来：候选人对没聊开的话题会本能回避——先把开场回答里的表层要点挖出来，再往深压。'
   if (repeat) return '这一问和上一问几乎一样——先听清候选人的回答，再决定往哪压。'
   if (hits.length && left === 0) return '漂亮，这题的要点全被你问出来了。'
   if (hits.length) {
     const d = hits.some((t) => (depth[t] || 1) === 2) ? '（深层）' : ''
     return `问出了「${hits[0]}」${d}。候选人手里还藏着 ${left} 个要点。`
+  }
+  // 升级提示：连续两问以上没收获，把方向指到开场说过的话上（与后端 v2.4 同口径）
+  if (missBefore >= 2 && leaked.length) {
+    return `连续 ${missBefore} 问都没碰到考点。换个打法：顺着他开场说的「${leaked[0]}」往下要细节、要边界、要代价——藏着的要点往往就贴在他说过的话旁边。`
   }
   if (!structured) return '没问出新东西。试试带结构词：为什么、边界、代价、对比、举个例子。'
   return '问法有结构但没碰到隐藏考点——换一个更具体的切入角度。'
@@ -1690,16 +1703,22 @@ function ivPickPool(positionId, qCount) {
   return shuffle(pool).slice(0, Math.min(n, pool.length))
 }
 
-function ivStart(positionId, qCount) {
+function ivStart(positionId, qCount, focusTag) {
   const u = requireUser()
-  const pool = ivPickPool(positionId, qCount)
+  const ft = (focusTag || '').trim()
+  let pool = ivPickPool(positionId, qCount)
+  if (ft) {
+    pool = pool.filter((q) => (q.points || []).some((p) => p.tag === ft))
+    if (!pool.length) throw fail('该考点暂无可盘问的题目，换个考点试试', 400)
+  }
   if (!pool.length) throw fail('该岗位暂无题目，换个岗位试试', 400)
   const d = ivDb()
   const s = {
     id: 'iv' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36),
     ownerId: u.id,
     posName: !positionId || positionId === 'all' || !pById.get(positionId) ? '跨岗位' : pById.get(positionId).name,
-    questions: pool.map(ivOpenQuestion),
+    focusTag: ft,
+    questions: pool.map((q) => ivOpenQuestion(q, ft)),
     qIndex: 0,
     turnCount: 0,
     // 互证：自己的历史缺失考点（tag/count/q/quote）
@@ -1715,7 +1734,10 @@ function ivStart(positionId, qCount) {
     position: s.posName,
     questionCount: s.questions.length,
     qIndex: 0,
-    intro: '你现在是面试官。下面这位候选人只准备了一半——每个回答都藏着没说到的考点，用你的问题把它们挖出来。注意：深层要点要先把表层聊开才会暴露，别在第一问就问太深。',
+    focusTag: ft || null,
+    intro: ft
+      ? `专项盘问：这位候选人开场刻意回避了考点「${ft}」。把它挖出来，然后想一想——换成你答，能比他强多少。`
+      : '你现在是面试官。下面这位候选人只准备了一半——每个回答都藏着没说到的考点，用你的问题把它们挖出来。注意：深层要点要先把表层聊开才会暴露，别在第一问就问太深。',
     question: ivView(cur),
     selfFocus: {
       tags: s.selfWeak,
@@ -1799,7 +1821,7 @@ function ivAsk(sessionId, question) {
     hitTags: hits.slice(),
     reply: ivReply(hits, iq.depth || {}, gated, repeat, noHitRounds),
     quality: Math.max(0, Math.min(100, 55 + 12 * hits.length + (structured ? 8 : 0) + chainBonus - (repeat ? 10 : 0))),
-    tip: ivTip(hits, structured, repeat, left, gated, iq.depth || {}),
+    tip: ivTip(hits, structured, repeat, left, gated, iq.depth || {}, noHitRounds, iq.leaked || []),
     depth: depthMax,
     gated,
     chain: iq.rounds.length + 1,
@@ -1974,6 +1996,7 @@ function ivFinish(sessionId) {
     questions: perQ,
     advice,
     posName: s.posName,
+    focusTag: s.focusTag || null,
     nextPlan,
     seeded: seededTags.length,
     loopholeNote,
@@ -2070,7 +2093,7 @@ export const offlineApi = {
   },
 
   // 面试官模式（离线复刻）：与后端 InterviewerService 同口径的本地反向引擎
-  interviewerStart: async (positionId, qCount) => ivStart(positionId, qCount),
+  interviewerStart: async (positionId, qCount, focusTag) => ivStart(positionId, qCount, focusTag),
   interviewerAsk: async (sessionId, question) => ivAsk(sessionId, question),
   interviewerNext: async (sessionId) => ivNext(sessionId),
   interviewerFinish: async (sessionId) => ivFinish(sessionId),

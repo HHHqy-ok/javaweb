@@ -22,6 +22,9 @@ public interface SessionRepository extends JpaRepository<SessionEntity, String> 
 
     List<SessionEntity> findAllByOrderByStartedAtDesc();
 
+    /** 该用户名下全部场次（含进行中），账号删除时级联清理用。 */
+    List<SessionEntity> findByOwnerId(String ownerId);
+
     /** 升级到多用户之前遗留的记录（没有归属）。 */
     List<SessionEntity> findByOwnerIdIsNull();
 }

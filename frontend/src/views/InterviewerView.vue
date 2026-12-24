@@ -50,7 +50,7 @@
         </div>
         <div class="card iv-board">
           <div class="iv-board-row iv-board-head">
-            <span>考点</span><span>状态</span><span>盘问验证</span><span>掌握度</span><span>发现时间</span>
+            <span>考点</span><span>状态</span><span>盘问验证</span><span>掌握度</span><span>发现时间</span><span></span>
           </div>
           <div v-for="it in board.items" :key="it.tag" class="iv-board-row">
             <span class="ib-tag" :title="it.quote ? `你的原话：${it.quote}` : it.q">{{ it.tag }}</span>
@@ -58,6 +58,10 @@
             <span>问出 {{ it.probedCount }} 次 / 漏掉 {{ it.missedCount }} 次</span>
             <span>{{ it.mastery == null ? '—' : it.mastery }}</span>
             <span>{{ fmtDate(it.foundAt) }}</span>
+            <span>
+              <button v-if="it.status !== '已修复'" class="btn-ghost ib-drill" type="button"
+                      :disabled="starting" @click="start(it.tag)">专项盘问</button>
+            </span>
           </div>
         </div>
       </section>
@@ -69,7 +73,7 @@
         <router-link class="back" to="/interviewer" @click.prevent="abandon">← 退出本场</router-link>
         <div class="rp-title">
           <div>
-            <h1>盘问中 · {{ posName }}</h1>
+            <h1>盘问中 · {{ posName }}<i v-if="drillFocus" class="iv-badge">专项盘问 · {{ drillFocus }}</i></h1>
             <p>第 {{ qIndex + 1 }} / {{ questionCount }} 题 · 已追问 {{ rounds.length }} 轮 · 剩余隐藏考点 {{ hiddenLeft }}</p>
           </div>
           <div class="rp-acts">
@@ -236,12 +240,14 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '../stores/app'
 import { api } from '../api'
 import { GRADE_COLOR } from '../utils/format'
 
 const app = useAppStore()
+const route = useRoute()
 const { positions } = storeToRefs(app)
 
 const phase = ref('setup')
@@ -262,6 +268,7 @@ const draft = ref('')
 const report = ref(null)
 const selfFocus = ref(null)
 const board = ref(null)
+const drillFocus = ref('')
 
 const gradeColor = computed(() => GRADE_COLOR[report.value?.grade] || '#2B5CE6')
 
@@ -279,12 +286,14 @@ async function loadBoard() {
   }
 }
 
-async function start() {
+async function start(focusTag = null) {
   if (starting.value) return
   starting.value = true
   error.value = ''
   try {
-    const res = await api.interviewerStart(posId.value, qCount.value)
+    // 专项盘问：考点锁定（v2.4），岗位交给服务端按考点挑题
+    const res = await api.interviewerStart(focusTag ? '' : posId.value, qCount.value, focusTag)
+    drillFocus.value = focusTag || ''
     sid.value = res.sessionId
     posName.value = res.position
     questionCount.value = res.questionCount
@@ -375,6 +384,9 @@ function reset() {
 onMounted(() => {
   app.loadMeta()
   loadBoard()
+  // 从报告页「去专项盘问」跳转进来：带上要盘的考点直接开局
+  const ft = route.query.focus
+  if (ft && typeof ft === 'string') start(ft)
 })
 </script>
 
@@ -435,7 +447,9 @@ onMounted(() => {
 .iv-deep{font-style:normal;font-size:10.5px;color:#7c3aed;background:#f1e9ff;border-radius:4px;padding:1px 5px;margin:0 2px;vertical-align:1px}
 .iv-chain{font-style:normal;font-size:10.5px;color:#0e9f6e;background:#e7f7ef;border-radius:4px;padding:1px 5px;margin-left:6px}
 .iv-board{padding:8px 18px}
-.iv-board-row{display:grid;grid-template-columns:1.6fr 1fr 1.3fr .7fr .8fr;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line-2);font-size:12.5px;color:var(--ink-2)}
+.iv-board-row{display:grid;grid-template-columns:1.5fr .9fr 1.2fr .6fr .7fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line-2);font-size:12.5px;color:var(--ink-2)}
+.ib-drill{font-size:11.5px;padding:3px 10px;border-radius:6px;cursor:pointer}
+.iv-badge{font-style:normal;font-size:11.5px;font-weight:500;color:#b7791f;background:#fff7e0;border-radius:6px;padding:2px 8px;margin-left:10px;vertical-align:2px}
 .iv-board-row:last-child{border-bottom:none}
 .iv-board-head{font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line)}
 .ib-tag{font-weight:600;color:var(--ink);cursor:help}

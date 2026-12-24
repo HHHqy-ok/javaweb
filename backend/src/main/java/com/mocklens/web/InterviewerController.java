@@ -24,14 +24,15 @@ public class InterviewerController {
         this.interviewer = interviewer;
     }
 
-    /** 开局：指定岗位与题量，生成第一位「只准备了一半」的候选人。题量缺省 3（服务端夹在 1–5）。 */
+    /** 开局：指定岗位与题量，生成第一位「只准备了一半」的候选人。题量缺省 3（服务端夹在 1–5）。
+     *  focusTag 非空进入专项盘问：只出含该考点的题，且该考点强制隐藏（v2.4 漏洞板一键盘问）。 */
     @PostMapping("/start")
     public Map<String, Object> start(@RequestBody StartReq req, HttpServletRequest http) {
         int qCount = req.qCount() == null ? 3 : req.qCount();
-        return interviewer.start(uid(http), req.positionId(), qCount);
+        return interviewer.start(uid(http), req.positionId(), qCount, req.focusTag());
     }
 
-    public record StartReq(String positionId, Integer qCount) {}
+    public record StartReq(String positionId, Integer qCount, String focusTag) {}
 
     /** 提问：命中隐藏考点关键词，候选人会补充说出来。 */
     @PostMapping("/{id}/ask")

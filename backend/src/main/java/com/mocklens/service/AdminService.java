@@ -39,10 +39,27 @@ public class AdminService {
     private final AuthService authService;
     private final SecureRandom random = new SecureRandom();
     private GoalService goalService;
+    // v2.4：账号删除级联清理 + 学员漏洞视图
+    private final com.mocklens.repo.TurnRepository turns;
+    private final com.mocklens.repo.AuthTokenRepository tokens;
+    private final com.mocklens.repo.MistakeRepository mistakes;
+    private final com.mocklens.repo.NoteRepository notes;
+    private final com.mocklens.repo.FeedbackRepository feedbacks;
+    private final com.mocklens.repo.CheckinRepository checkins;
+    private final com.mocklens.repo.LoopholeRepository loopholes;
+    private final MasteryService masteryService;
 
     public AdminService(SessionRepository sessions, UserRepository users,
                         KnowledgeBaseService kb, ObjectMapper mapper,
-                        AuditService audit, GoalRepository goals, AuthService authService) {
+                        AuditService audit, GoalRepository goals, AuthService authService,
+                        com.mocklens.repo.TurnRepository turns,
+                        com.mocklens.repo.AuthTokenRepository tokens,
+                        com.mocklens.repo.MistakeRepository mistakes,
+                        com.mocklens.repo.NoteRepository notes,
+                        com.mocklens.repo.FeedbackRepository feedbacks,
+                        com.mocklens.repo.CheckinRepository checkins,
+                        com.mocklens.repo.LoopholeRepository loopholes,
+                        MasteryService masteryService) {
         this.sessions = sessions;
         this.users = users;
         this.kb = kb;
@@ -50,6 +67,14 @@ public class AdminService {
         this.audit = audit;
         this.goals = goals;
         this.authService = authService;
+        this.turns = turns;
+        this.tokens = tokens;
+        this.mistakes = mistakes;
+        this.notes = notes;
+        this.feedbacks = feedbacks;
+        this.checkins = checkins;
+        this.loopholes = loopholes;
+        this.masteryService = masteryService;
     }
 
     /** 注入 GoalService（避免与 GoalService 依赖本类的循环，用 setter）。 */
@@ -73,7 +98,14 @@ public class AdminService {
         out.put("adminCount", allUsers.stream().filter(u -> "admin".equals(u.getRole())).count());
         out.put("sessionCount", all.size());
         out.put("finishedCount", finished.size());
-        out.put("runningCount", all.size() - finished.size());
+        // 开了 3 天以上还没收卷的场次视为弃赛，不计入「进行中」（历史走查/放弃的场次不再虚增运行数）
+        long now = System.currentTimeMillis();
+        long abandoned = all.stream()
+                .filter(s -> !"FINISHED".equals(s.getStatus()))
+                .filter(s -> s.getStartedAt() < now - 3L * 24 * 60 * 60 * 1000)
+                .count();
+        out.put("runningCount", all.size() - finished.size() - abandoned);
+        out.put("abandonedCount", abandoned);
         out.put("bizDist", bizDist(all));
         out.put("posDist", posDist(finished));
         out.put("sourceDist", sourceDist(finished));
@@ -392,11 +424,16 @@ public class AdminService {
     }
 
     private Map<String, Integer> bizDist(List<SessionEntity> rows) {
+        // 场次本身没记业务线时，回退到归属账号的业务线（旧数据补口径，避免 unknown 泛滥）
+        Map<String, String> ownerBiz = new HashMap<>();
+        for (UserEntity u : users.findAll()) ownerBiz.put(u.getId(), nz(u.getBizLine()));
         Map<String, Integer> m = new LinkedHashMap<>();
         for (Kb.BizLine b : kb.bizLines()) m.put(b.id(), 0);
         for (SessionEntity s : rows) {
-            String k = nz(s.getBizLine());
-            m.merge(k, 1, Integer::sum);
+            String k = s.getBizLine() == null || s.getBizLine().isBlank()
+                    ? ownerBiz.getOrDefault(s.getOwnerId(), "unknown")
+                    : s.getBizLine();
+            m.merge(nz(k), 1, Integer::sum);
         }
         return m;
     }
@@ -411,8 +448,12 @@ public class AdminService {
     }
 
     private Map<String, Integer> sourceDist(List<SessionEntity> rows) {
+        // 存量场次没记来源字段的，按 manual 补口径（都是走正常开局流程创建的）
         Map<String, Integer> m = new LinkedHashMap<>();
-        for (SessionEntity s : rows) m.merge(nz(s.getSource()), 1, Integer::sum);
+        for (SessionEntity s : rows) {
+            String src = s.getSource() == null || s.getSource().isBlank() ? "manual" : s.getSource();
+            m.merge(src, 1, Integer::sum);
+        }
         return sortDesc(m);
     }
 
@@ -548,5 +589,93 @@ public class AdminService {
         requireAdmin(caller);
         return goalService.listAll(caller.getId(), id -> users.findById(id)
                 .map(UserEntity::getNickname).orElse("已注销"));
+    }
+
+    /* ============================================================
+       v2.4 新增：账号删除（级联清理） / 学员漏洞视图
+       ============================================================ */
+
+    /** 删除学员账号并级联清理其全部数据（场次/逐轮/错题/目标/笔记/反馈/打卡/漏洞/令牌）。
+     *  不能删自己，不能删管理员。删除即时生效，审计留痕。 */
+    @Transactional
+    public Map<String, Object> deleteUser(UserEntity caller, String id) {
+        requireAdmin(caller);
+        UserEntity target = users.findById(id)
+                .orElseThrow(() -> ApiException.notFound("账号不存在"));
+        if (target.getId().equals(caller.getId())) {
+            throw ApiException.badRequest("不能删除自己的账号");
+        }
+        if ("admin".equals(target.getRole())) {
+            throw ApiException.badRequest("管理员账号不允许删除");
+        }
+        // 逐轮记录挂在场次下，先按场次清理再删场次
+        List<SessionEntity> owned = sessions.findByOwnerId(id);
+        for (SessionEntity se : owned) {
+            turns.deleteBySessionId(se.getId());
+        }
+        sessions.deleteAll(owned);
+        mistakes.deleteByOwnerId(id);
+        notes.deleteByOwnerId(id);
+        goals.deleteByOwnerId(id);
+        feedbacks.deleteByOwnerId(id);
+        checkins.deleteByOwnerId(id);
+        loopholes.deleteByOwnerId(id);
+        tokens.deleteByUserId(id);
+        String uname = target.getUsername();
+        users.delete(target);
+        audit.log(caller, "USER_DELETE", uname, "删除账号并级联清理全部训练数据（"
+                + owned.size() + " 场次）");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", id);
+        out.put("username", uname);
+        out.put("removedSessions", owned.size());
+        out.put("message", "账号已删除，其全部训练数据已级联清理");
+        return out;
+    }
+
+    /** 学员漏洞生命周期视图：管理员查看某学员的漏洞档案（发现 → 盘问验证 → 修复）。
+     *  状态判定口径与学员端 InterviewerService.loopholes 完全一致。 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> userLoopholes(UserEntity caller, String id) {
+        requireAdmin(caller);
+        UserEntity target = users.findById(id)
+                .orElseThrow(() -> ApiException.notFound("账号不存在"));
+        Map<String, Integer> masteryMap = new LinkedHashMap<>();
+        try {
+            Object mst = masteryService.mastery(id);
+            if (mst instanceof Map<?, ?> mm && mm.get("tags") instanceof List<?> rows) {
+                for (Object o : rows) {
+                    if (o instanceof Map<?, ?> r && r.get("tag") != null) {
+                        masteryMap.put(String.valueOf(r.get("tag")), ((Number) r.get("mastery")).intValue());
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // 掌握度缺失只影响修复判定，不影响列表
+        }
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (com.mocklens.domain.LoopholeEntity lp : loopholes.findByOwnerIdOrderByFoundAtDesc(id)) {
+            Integer m = masteryMap.get(lp.getTag());
+            boolean fixed = lp.isResolved() || lp.getProbedCount() >= 2 || (m != null && m >= 60);
+            Map<String, Object> it = new LinkedHashMap<>();
+            it.put("tag", lp.getTag());
+            it.put("q", lp.getQuestionText());
+            it.put("pos", lp.getPos());
+            it.put("foundAt", lp.getFoundAt());
+            it.put("probedCount", lp.getProbedCount());
+            it.put("missedCount", lp.getMissedCount());
+            it.put("mastery", m);
+            it.put("status", fixed ? "已修复"
+                    : lp.getProbedCount() > 0 ? "盘问验证中" : "待盘问验证");
+            items.add(it);
+        }
+        long open = items.stream().filter(i -> !"已修复".equals(i.get("status"))).count();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("user", target.getUsername());
+        out.put("nickname", target.getNickname());
+        out.put("items", items);
+        out.put("total", items.size());
+        out.put("open", open);
+        return out;
     }
 }

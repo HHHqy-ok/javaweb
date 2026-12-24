@@ -11,4 +11,7 @@ public interface MistakeRepository extends JpaRepository<MistakeEntity, Long> {
     List<MistakeEntity> findByOwnerIdOrderByUpdatedAtDesc(String ownerId);
 
     Optional<MistakeEntity> findByOwnerIdAndQid(String ownerId, String qid);
+
+    /** 按归属批量删除（账号注销级联清理）。 */
+    void deleteByOwnerId(String ownerId);
 }

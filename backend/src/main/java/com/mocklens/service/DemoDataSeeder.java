@@ -180,11 +180,13 @@ public class DemoDataSeeder {
                 Map<String, Object> out = interviews.answer(sessionId,
                         new AnswerRequest(qid, answerFor(q, quality, 0), 45_000 + random.nextInt(60_000), null, null),
                         u.getId());
-                // 追问轮：补答时给全量关键词，保证场次能正常推进完结
+                // 追问轮：第一轮追问正常接住，第二轮开始质量递减——
+                // 真实作答不可能每轮追问都满分，这样 comm 维度才不会全员 90+
                 int guard = 0;
                 while (out.get("followUp") != null && guard++ < 6) {
+                    int fq = Math.min(quality + (guard - 1), 2); // 追问越深越吃力
                     out = interviews.answer(sessionId,
-                            new AnswerRequest(qid, answerFor(q, Math.min(quality, 1), guard),
+                            new AnswerRequest(qid, answerFor(q, fq, guard),
                                     20_000 + random.nextInt(30_000), null, null),
                             u.getId());
                 }

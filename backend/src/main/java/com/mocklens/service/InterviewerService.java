@@ -77,10 +77,28 @@ public class InterviewerService {
        对外 API
        ============================================================ */
 
-    /** 开局：选 N 道题，每题生成一位只说了浅层考点的候选人。 */
-    public Map<String, Object> start(String uid, String positionId, int qCount) {
+    /**
+     * 开局：选 N 道题，每题生成一位只说了浅层考点的候选人。
+     * focusTag 非空时进入「专项盘问」：只挑包含该考点的题，且该考点强制隐藏（浅层可挖）。
+     */
+    public Map<String, Object> start(String uid, String positionId, int qCount, String focusTag) {
         if (uid == null || uid.isBlank()) throw ApiException.unauthorized("请先登录");
-        List<Kb.Question> pool = pickPool(positionId, qCount);
+        String ft = focusTag == null ? "" : focusTag.trim();
+        List<Kb.Question> pool;
+        if (ft.isEmpty()) {
+            pool = pickPool(positionId, qCount);
+        } else {
+            List<Kb.Question> scoped = new ArrayList<>();
+            if (positionId != null && !positionId.isBlank() && !"all".equals(positionId)) {
+                scoped.addAll(kb.questions(positionId));
+            } else {
+                for (Kb.Position p : kb.positions()) scoped.addAll(kb.questions(p.id()));
+            }
+            pool = new ArrayList<>(scoped.stream()
+                    .filter(q -> q.points() != null && q.points().stream().anyMatch(p -> ft.equals(p.tag())))
+                    .toList());
+            if (pool.isEmpty()) throw ApiException.badRequest("该考点暂无可盘问的题目，换个考点试试");
+        }
         if (pool.isEmpty()) throw ApiException.badRequest("该岗位暂无题目，换个岗位试试");
 
         IvSession s = new IvSession();
@@ -90,8 +108,9 @@ public class InterviewerService {
         Kb.Position pos = s.posId.equals("all") ? null : kb.position(s.posId).orElse(null);
         s.posName = pos == null ? "跨岗位" : pos.name();
         s.selfWeak = buildSelfWeak(uid);
+        s.focusTag = ft;
 
-        for (Kb.Question q : pool) s.questions.add(IvQuestion.open(q, random));
+        for (Kb.Question q : pool) s.questions.add(IvQuestion.open(q, random, ft));
         if (sessions.size() >= MAX_SESSIONS) {
             sessions.keySet().stream().findFirst().ifPresent(sessions::remove);
         }
@@ -102,9 +121,15 @@ public class InterviewerService {
         out.put("position", s.posName);
         out.put("questionCount", s.questions.size());
         out.put("qIndex", 0);
-        out.put("intro", "你现在是面试官。下面这位候选人只准备了一半——"
-                + "每个回答都藏着没说到的考点，用你的问题把它们挖出来。"
-                + "注意：深层要点要先把表层聊开才会暴露，别在第一问就问太深。");
+        if (ft.isEmpty()) {
+            out.put("intro", "你现在是面试官。下面这位候选人只准备了一半——"
+                    + "每个回答都藏着没说到的考点，用你的问题把它们挖出来。"
+                    + "注意：深层要点要先把表层聊开才会暴露，别在第一问就问太深。");
+        } else {
+            out.put("intro", "专项盘问：这位候选人开场刻意回避了考点「" + ft + "」。"
+                    + "把它挖出来，然后想一想——换成你答，能比他强多少。");
+        }
+        out.put("focusTag", ft.isEmpty() ? null : ft);
         out.put("question", s.cur().view());
         // 互证：带着自己的历史漏洞去盘问
         Map<String, Object> focus = new LinkedHashMap<>();
@@ -250,6 +275,8 @@ public class InterviewerService {
         out.put("nextPlan", buildNextPlan(uncovered, s.posId));
         out.put("seeded", life.get("seeded"));
         out.put("loopholeNote", life.get("note"));
+        // v2.4 专项盘问：报告标注本场锁定考点，与漏洞板一一对应
+        out.put("focusTag", s.focusTag.isEmpty() ? null : s.focusTag);
         return out;
     }
 
@@ -597,6 +624,22 @@ public class InterviewerService {
         int deepAtOpen;
         final List<Round> rounds = new ArrayList<>();
 
+        static IvQuestion open(Kb.Question q, SecureRandom random, String focusTag) {
+            IvQuestion iq = open(q, random);
+            // 专项盘问：把指定考点从「已说出」改成「浅层隐藏」，保证这一问一定值得挖
+            String ft = focusTag == null ? "" : focusTag.trim();
+            if (!ft.isEmpty() && iq.allPoints.stream().anyMatch(p -> ft.equals(p.tag()))) {
+                iq.leakedTags.remove(ft);
+                iq.hiddenTags.add(ft);
+                iq.depth.put(ft, 1);
+                int hid = iq.hiddenTags.size();
+                int deep = (int) iq.depth.values().stream().filter(d -> d == 2).count();
+                iq.hiddenAtOpen = hid;
+                iq.deepAtOpen = deep;
+            }
+            return iq;
+        }
+
         static IvQuestion open(Kb.Question q, SecureRandom random) {
             IvQuestion iq = new IvQuestion();
             iq.qid = q.id();
@@ -685,7 +728,10 @@ public class InterviewerService {
             int chainBonus = hits.isEmpty() ? 0 : (r.chain >= 2 ? 5 : 0);
             r.quality = clamp(55 + 12 * hits.size() + (r.structured ? 8 : 0) + chainBonus - (repeat ? 10 : 0));
             r.reply = reply(hits, r.gated, repeat);
-            r.tip = tip(hits, r.structured, repeat, hiddenTags.size(), r.gated);
+            // 提示随未命中升级：连续两问没收获后，给「方向性」提示而不是重复同一句模板
+            int missBefore = (int) rounds.stream().filter(x -> x.hitTags == null || x.hitTags.isEmpty()).count();
+            r.tip = tip(hits, r.structured, repeat, hiddenTags.size(), r.gated,
+                    missBefore, leakedTags);
             rounds.add(r);
             lastAsk = r.normalized;
             return r;
@@ -713,13 +759,21 @@ public class InterviewerService {
             return sb.toString();
         }
 
-        private String tip(List<String> hits, boolean structured, boolean repeat, int left, boolean gated) {
+        private String tip(List<String> hits, boolean structured, boolean repeat, int left,
+                           boolean gated, int missBefore, Set<String> leaked) {
             if (gated) return "深层要点现在还问不出来：候选人对没聊开的话题会本能回避——先把开场回答里的表层要点挖出来，再往深压。";
             if (repeat) return "这一问和上一问几乎一样——先听清候选人的回答，再决定往哪压。";
             if (!hits.isEmpty() && left == 0) return "漂亮，这题的要点全被你问出来了。";
             if (!hits.isEmpty()) {
                 String d = hits.stream().anyMatch(t -> depth.getOrDefault(t, 1) == 2) ? "（深层）" : "";
                 return "问出了「" + hits.get(0) + "」" + d + "。候选人手里还藏着 " + left + " 个要点。";
+            }
+            // 升级提示：连续两问以上没收获，把方向指到他开场说过的话上（开场内容是公开信息，不算漏答案）
+            // 放在结构词建议之前——那句话前两问已经说过了，再重复没有信息量
+            if (missBefore >= 2 && !leaked.isEmpty()) {
+                String anchor = leaked.stream().findFirst().get();
+                return "连续 " + missBefore + " 问都没碰到考点。换个打法：顺着他开场说的「" + anchor
+                        + "」往下要细节、要边界、要代价——藏着的要点往往就贴在他说过的话旁边。";
             }
             if (!structured) return "没问出新东西。试试带结构词：为什么、边界、代价、对比、举个例子。";
             return "问法有结构但没碰到隐藏考点——换一个更具体的切入角度。";
@@ -752,6 +806,8 @@ public class InterviewerService {
         String ownerId;
         String posId;
         String posName;
+        /** 专项盘问锁定的考点（空串 = 常规盘问）。 */
+        String focusTag = "";
         /** 用户自己的历史缺失考点（互证用）：tag/count/q/quote。 */
         List<Map<String, Object>> selfWeak = new ArrayList<>();
         final List<IvQuestion> questions = new ArrayList<>();

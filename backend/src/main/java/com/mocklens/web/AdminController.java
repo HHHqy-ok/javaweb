@@ -98,6 +98,18 @@ public class AdminController {
         return admin.resetPassword(requireUser(req), id);
     }
 
+    /** 删除学员账号（v2.4）：级联清理其全部训练数据，审计留痕。不能删自己与管理员。 */
+    @org.springframework.web.bind.annotation.DeleteMapping("/users/{id}")
+    public Map<String, Object> deleteUser(@PathVariable String id, HttpServletRequest req) {
+        return admin.deleteUser(requireUser(req), id);
+    }
+
+    /** 学员漏洞生命周期视图（v2.4）：按学员查看漏洞档案与状态推进。 */
+    @GetMapping("/users/{id}/loopholes")
+    public Map<String, Object> userLoopholes(@PathVariable String id, HttpServletRequest req) {
+        return admin.userLoopholes(requireUser(req), id);
+    }
+
     public record FeedbackHandleReq(String status, String reply) {}
 
     /** 处理学员反馈：标记状态并回复，学员端可见。 */
