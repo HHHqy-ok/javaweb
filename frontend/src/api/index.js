@@ -101,6 +101,9 @@ const httpApi = {
   statsRadar: () => http.get('/stats/radar'),
   statsTrend: (limit = 12) => http.get('/stats/trend', { params: { limit } }),
   statsWeakness: () => http.get('/stats/weakness'),
+  /** 考点掌握度（BKT 简化模型）与目标达成预测（线性回归）。 */
+  statsMastery: () => http.get('/stats/mastery'),
+  statsForecast: () => http.get('/stats/forecast'),
 
   /** 管理员：跨学员汇总与明细。非管理员调用返回 403。 */
   adminOverview: (biz = 'all') => http.get('/admin/overview', { params: { biz } }),
@@ -120,6 +123,7 @@ const httpApi = {
   interviewerAsk: (id, question) => http.post(`/interviewer/${id}/ask`, { question }),
   interviewerNext: (id) => http.post(`/interviewer/${id}/next`),
   interviewerFinish: (id) => http.post(`/interviewer/${id}/finish`),
+  interviewerLoopholes: () => http.get('/interviewer/loopholes'),
 
   /** 错题本：同步 / 列表 / 汇总 / 标记掌握。 */
   mistakesSync: () => http.post('/mistakes/sync'),

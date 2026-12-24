@@ -53,6 +53,12 @@ public class InterviewerController {
         return interviewer.finish(uid(http), id);
     }
 
+    /** 漏洞追踪板（v2.3）：跨会话聚合互证真漏洞的演化状态：发现 → 盘问验证 → 修复。 */
+    @org.springframework.web.bind.annotation.GetMapping("/loopholes")
+    public Map<String, Object> loopholes(HttpServletRequest http) {
+        return interviewer.loopholes(uid(http));
+    }
+
     private static String uid(HttpServletRequest req) {
         return (String) req.getAttribute("uid");
     }

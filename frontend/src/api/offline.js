@@ -1239,6 +1239,114 @@ function statsWeakness() {
 }
 
 /* ============================================================
+   考点掌握度（BKT 简化模型）与目标预测（线性回归）
+   与后端 MasteryService 同一套参数与口径
+   ============================================================ */
+
+const BKT = { prior: 0.1, learn: 0.22, slip: 0.1, guess: 0.18, halfLifeDays: 45 }
+
+function bktStep(pL, correct) {
+  const post = pL + (1 - pL) * BKT.learn
+  const cond = correct
+    ? (post * (1 - BKT.slip)) / (post * (1 - BKT.slip) + (1 - post) * BKT.guess)
+    : (post * BKT.slip) / (post * BKT.slip + (1 - post) * (1 - BKT.guess))
+  return Math.max(0.01, Math.min(0.98, cond))
+}
+
+/** 从一场报告里抽 (tag, 是否命中) 证据：evidence 每题带 hits/missing。 */
+function sessionEvidence(s) {
+  const rep = s.report
+  if (!rep) return []
+  const rows = Array.isArray(rep.evidence) && rep.evidence.length ? rep.evidence : rep.weak || []
+  const out = []
+  for (const e of rows) {
+    for (const t of e.hits || []) out.push({ tag: t, ok: true })
+    for (const t of e.missing || []) out.push({ tag: t, ok: false })
+  }
+  return out
+}
+
+function statsMastery() {
+  const all = finishedAsc()
+  const p = {}, stat = {}, lastSeen = {}
+  for (const s of all) {
+    for (const ev of sessionEvidence(s)) {
+      if (!ev.tag) continue
+      p[ev.tag] = bktStep(p[ev.tag] === undefined ? BKT.prior : p[ev.tag], ev.ok)
+      stat[ev.tag] = stat[ev.tag] || { obs: 0, hits: 0 }
+      stat[ev.tag].obs++
+      if (ev.ok) stat[ev.tag].hits++
+      lastSeen[ev.tag] = Math.max(lastSeen[ev.tag] || 0, s.endedAt || s.startedAt)
+    }
+  }
+  const now = Date.now()
+  const tags = Object.keys(p).map((tag) => {
+    const days = Math.max(0, (now - lastSeen[tag]) / 86400000)
+    const v = Math.round(p[tag] * Math.exp((-days * Math.LN2) / BKT.halfLifeDays) * 100)
+    const c = stat[tag]
+    return {
+      tag, mastery: v, obs: c.obs, hits: c.hits, misses: c.obs - c.hits,
+      lastSeen: lastSeen[tag],
+      level: v >= 80 ? '扎实' : v >= 60 ? '掌握' : v >= 40 ? '待提升' : '薄弱'
+    }
+  }).sort((a, b) => a.mastery - b.mastery)
+  const weak = tags.filter((t) => t.mastery < 60).length
+  return {
+    count: all.length, tagKinds: tags.length,
+    avgMastery: tags.length ? Math.round(tags.reduce((a, t) => a + t.mastery, 0) / tags.length) : 0,
+    weakCount: weak,
+    solidCount: tags.filter((t) => t.mastery >= 80).length,
+    tags,
+    advice: !all.length ? '完成第一场模拟面试后，这里会按你的作答逐考点计算掌握度。'
+      : !tags.length ? '暂无考点证据，正常完成作答后即可生成掌握度矩阵。'
+      : weak ? `有 ${weak} 个考点掌握度偏低，优先从「${tags[0].tag}」补起：重做相关题并对照证据链复述。`
+      : '所有考点掌握度均达标，保持练习节奏防遗忘即可。'
+  }
+}
+
+function linreg(ys) {
+  const n = ys.length
+  let sx = 0, sy = 0, sxx = 0, sxy = 0
+  ys.forEach((y, i) => { sx += i; sy += y; sxx += i * i; sxy += i * y })
+  const denom = n * sxx - sx * sx
+  const slope = denom === 0 ? 0 : (n * sxy - sx * sy) / denom
+  const intercept = (sy - slope * sx) / n
+  const mean = sy / n
+  let ssTot = 0, ssRes = 0
+  ys.forEach((y, i) => { ssTot += (y - mean) ** 2; ssRes += (y - (slope * i + intercept)) ** 2 })
+  return { slope, intercept, r2: ssTot === 0 ? 1 : Math.max(0, 1 - ssRes / ssTot) }
+}
+
+function statsForecast() {
+  const all = finishedAsc()
+  const ys = all.map((s) => s.total || 0)
+  const target = 75 // 在线体验版暂不含训练目标，按默认达标线预测
+  const base = { count: ys.length, target, latest: ys.length ? ys[ys.length - 1] : 0 }
+  if (ys.length < 2) {
+    return { ...base, enough: false, slope: 0, predictSessions: null, predictedAt: null, r2: 0,
+      message: '完成两场以上模拟面试后，这里会按你的成绩趋势预测目标达成时间。' }
+  }
+  const { slope, r2 } = linreg(ys)
+  const latest = ys[ys.length - 1]
+  const out = { ...base, enough: true, slope: Math.round(slope * 100) / 100, r2: Math.round(r2 * 100) / 100 }
+  if (latest >= target) {
+    return { ...out, achieved: true, predictSessions: 0, predictedAt: null,
+      message: `最近一场已达到目标分 ${target}，可以调高目标或换更难的岗位继续挑战。` }
+  }
+  if (slope < 0.2) {
+    return { ...out, achieved: false, predictSessions: null, predictedAt: null,
+      message: '近几场成绩基本平稳，按当前斜率还看不到明确的达标时间，多练几场建立趋势。' }
+  }
+  const need = Math.max(1, Math.min(200, Math.ceil((target - latest) / slope)))
+  const gaps = []
+  for (let i = 1; i < all.length; i++) gaps.push(Math.max(0, all[i].startedAt - all[i - 1].startedAt))
+  const gap = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 0
+  const predictedAt = gap > 0 ? (all[all.length - 1].endedAt || all[all.length - 1].startedAt) + gap * need : null
+  return { ...out, achieved: false, predictSessions: need, predictedAt,
+    message: `按当前每场 +${Math.round(slope * 100) / 100} 分的趋势，预计再练 ${need} 场可达标${predictedAt ? '（约 ' + new Date(predictedAt).toISOString().slice(0, 10) + ' 前后）。' : '。'}${r2 < 0.5 ? ' 注意：目前波动较大，预测仅供参考。' : ''}` }
+}
+
+/* ============================================================
    简历解析（与后端 ResumeService 同一套口径）
    ============================================================ */
 const JD_SEP = /[\s/、，,与和及或]+/
@@ -1481,6 +1589,440 @@ function meta() {
 }
 
 /* ============================================================
+   面试官模式（离线复刻）：用户当面试官，候选人开局只交代一部分考点，
+   提问命中关键词才「想起来」补充；按考点挖掘率、结构化问法、重复度
+   合成提问质量分。口径与后端 InterviewerService 保持一致。
+   ============================================================ */
+const IV_STRUCTURE_WORDS = [
+  '为什么', '边界', '代价', '对比', '区别', '举个例子', '举例', '量化', '多少', '数据',
+  '如果', '假设', '失败', '异常', '线上', '压测', '权衡'
+]
+const IV_DEFLECT = [
+  '这块……我平时没太留意，应该就是常规配置吧？',
+  '嗯，这个说来话长——总之照文档做就行，没出过问题。',
+  '这个我没实际处理过，感觉影响不大。',
+  '应该说……大家都是这么做的，我沿用了团队的方案。',
+  '这块有专门的中间件处理吧，我不太清楚细节。'
+]
+const IV_MAX_SESSIONS = 40
+
+const IV_ESCALATE = [
+  '我说了，这块就是常规做法，真没什么可补充的了。',
+  '这个问题……我们好像绕了一圈又回来了，我真的没准备更多。',
+  '（候选人明显不耐烦）要不跳过这块？您问下一个问题可能更有收获。'
+]
+const IV_GATED = '嗯……这个问题有点跳，我们先聊刚才说到的部分吧，那块我更熟一些。'
+
+const ivNorm = (s) => String(s || '').replace(/[，。？?!！\s]/g, '').toLowerCase()
+
+function ivDb() {
+  const d = load()
+  if (!d.ivSessions) d.ivSessions = {}
+  return d
+}
+
+/** 开局一位候选人：得分权重最低的 40% 考点主动交代，其余藏着等追问（浅层/深层分层，与后端同口径）。 */
+function ivOpenQuestion(q) {
+  const pts = (q.points || []).slice().sort((a, b) => (a.w || 0) - (b.w || 0))
+  const leakN = Math.max(1, Math.round(pts.length * 0.4))
+  const leaked = [...new Set(pts.slice(0, leakN).map((p) => p.tag))]
+  const hiddenPts = (q.points || []).filter((p) => !leaked.includes(p.tag)).sort((a, b) => (a.w || 0) - (b.w || 0))
+  const hidden = hiddenPts.map((p) => p.tag)
+  const depth = {}
+  const shallowN = hidden.length <= 1 ? hidden.length : Math.ceil(hidden.length / 2)
+  hiddenPts.forEach((p, i) => { depth[p.tag] = i < shallowN ? 1 : 2 })
+  return {
+    qid: q.id,
+    qText: q.q,
+    points: q.points || [],
+    leaked,
+    hidden,
+    depth,
+    hiddenAtOpen: hidden.length,
+    deepAtOpen: Object.values(depth).filter((d) => d === 2).length,
+    dug: [],
+    rounds: [],
+    lastAsk: null
+  }
+}
+
+const ivOpeningAnswer = (iq) => {
+  let s = '嗯……这道题我大致了解。'
+  iq.leaked.forEach((tag, i) => {
+    s += `第${i + 1}，我的经验是${tag}，具体就是按常规做法来就行。`
+  })
+  return s + '其他的应该问题不大。'
+}
+
+const ivReply = (hits, depth, gated, repeat, noHitRounds) => {
+  if (gated) return IV_GATED
+  if (!hits.length) {
+    if (repeat) return '这个问题我们刚才不是聊过了吗……好吧，我真的没准备更多了。'
+    if (noHitRounds >= 2) return IV_ESCALATE[Math.floor(Math.random() * IV_ESCALATE.length)]
+    return IV_DEFLECT[Math.floor(Math.random() * IV_DEFLECT.length)]
+  }
+  const deep = hits.some((t) => (depth[t] || 1) === 2)
+  const head = deep ? '再往深一层说——你这么一问我想起来了：' : '哦，你这么一问我想起来了——'
+  return head + hits.map((t) => `「${t}」`).join('') + '。这块我确实该说到的。'
+}
+
+const ivTip = (hits, structured, repeat, left, gated, depth) => {
+  if (gated) return '深层要点现在还问不出来：候选人对没聊开的话题会本能回避——先把开场回答里的表层要点挖出来，再往深压。'
+  if (repeat) return '这一问和上一问几乎一样——先听清候选人的回答，再决定往哪压。'
+  if (hits.length && left === 0) return '漂亮，这题的要点全被你问出来了。'
+  if (hits.length) {
+    const d = hits.some((t) => (depth[t] || 1) === 2) ? '（深层）' : ''
+    return `问出了「${hits[0]}」${d}。候选人手里还藏着 ${left} 个要点。`
+  }
+  if (!structured) return '没问出新东西。试试带结构词：为什么、边界、代价、对比、举个例子。'
+  return '问法有结构但没碰到隐藏考点——换一个更具体的切入角度。'
+}
+
+function ivPickPool(positionId, qCount) {
+  const n = Math.max(1, Math.min(5, qCount == null ? 3 : Number(qCount) || 3))
+  let pool
+  if (!positionId || positionId === 'all') {
+    pool = QS.slice()
+  } else {
+    pool = QS.filter((q) => q.pos === positionId)
+    if (!pool.length) pool = QS.slice() // 未知岗位退化为跨岗位，避免直接失败
+  }
+  return shuffle(pool).slice(0, Math.min(n, pool.length))
+}
+
+function ivStart(positionId, qCount) {
+  const u = requireUser()
+  const pool = ivPickPool(positionId, qCount)
+  if (!pool.length) throw fail('该岗位暂无题目，换个岗位试试', 400)
+  const d = ivDb()
+  const s = {
+    id: 'iv' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36),
+    ownerId: u.id,
+    posName: !positionId || positionId === 'all' || !pById.get(positionId) ? '跨岗位' : pById.get(positionId).name,
+    questions: pool.map(ivOpenQuestion),
+    qIndex: 0,
+    turnCount: 0,
+    // 互证：自己的历史缺失考点（tag/count/q/quote）
+    selfWeak: ivSelfWeak(u.id)
+  }
+  const ids = Object.keys(d.ivSessions)
+  if (ids.length >= IV_MAX_SESSIONS) delete d.ivSessions[ids[0]]
+  d.ivSessions[s.id] = s
+  save()
+  const cur = s.questions[0]
+  return {
+    sessionId: s.id,
+    position: s.posName,
+    questionCount: s.questions.length,
+    qIndex: 0,
+    intro: '你现在是面试官。下面这位候选人只准备了一半——每个回答都藏着没说到的考点，用你的问题把它们挖出来。注意：深层要点要先把表层聊开才会暴露，别在第一问就问太深。',
+    question: ivView(cur),
+    selfFocus: {
+      tags: s.selfWeak,
+      enough: s.selfWeak.length > 0,
+      hint: s.selfWeak.length
+        ? '这是你常规面试里反复失分的考点——带着它们去盘问，看看你能不能问出自己都答不好的东西。'
+        : '你还没有常规面试的失分记录；先完成一场模拟面试，这里的盘问就能和你的报告互相印证。'
+    }
+  }
+}
+
+const ivView = (iq) => ({
+  qid: iq.qid,
+  q: iq.qText,
+  answer: ivOpeningAnswer(iq),
+  hiddenCount: iq.hiddenAtOpen,
+  deepCount: iq.deepAtOpen || 0
+})
+
+/** 从自己的常规面试报告里抽缺失考点 + 原话引用，与后端 InterviewerService 同口径（含来源题 qid）。 */
+function ivSelfWeak(uid) {
+  const byTag = {}
+  for (const s of finishedAsc()) {
+    if (s.uid && s.uid !== uid) continue
+    const ev = s.report && (s.report.evidence || s.report.weak || [])
+    for (const e of ev) {
+      for (const tag of e.missing || []) {
+        if (!tag) continue
+        if (!byTag[tag]) byTag[tag] = { tag, count: 0, q: e.q || '', quote: e.quote || '', qid: e.qid || '', pos: s.pos || s.positionId || '' }
+        byTag[tag].count++
+      }
+    }
+  }
+  return Object.values(byTag).sort((a, b) => b.count - a.count).slice(0, 12)
+}
+
+function ivOwn(sessionId) {
+  const u = requireUser()
+  const s = ivDb().ivSessions[sessionId]
+  if (!s || s.ownerId !== u.id) throw fail('面试官会话不存在或已过期', 404)
+  return s
+}
+
+function ivAsk(sessionId, question) {
+  const s = ivOwn(sessionId)
+  const iq = s.questions[s.qIndex]
+  if (!iq) throw fail('本场已完成，请调用 finish 查看提问质量报告', 400)
+  const askText = String(question || '').trim()
+  if (!askText) throw fail('问题不能为空', 400)
+
+  const structured = IV_STRUCTURE_WORDS.some((w) => askText.includes(w))
+  const normalized = ivNorm(askText)
+  const hits = []
+  for (const p of iq.points) {
+    if (!iq.hidden.includes(p.tag)) continue
+    let hit = normalized.includes(ivNorm(p.tag))
+    if (!hit && (p.kw || []).length) {
+      hit = p.kw.some((k) => k && String(k).trim() && normalized.includes(ivNorm(k)))
+    }
+    if (hit && !hits.includes(p.tag)) hits.push(p.tag)
+  }
+  // 追问链分层：还没挖出任何浅层考点时，只问中深层话题会被候选人挡回（与后端同口径）
+  const shallowExists = Object.values(iq.depth || {}).includes(1)
+  let gated = false
+  if (!iq.dug.length && shallowExists && hits.length && hits.every((t) => (iq.depth[t] || 1) === 2)) {
+    gated = true
+    hits.length = 0
+  }
+  for (const t of hits) {
+    iq.hidden = iq.hidden.filter((x) => x !== t)
+    if (!iq.dug.includes(t)) iq.dug.push(t)
+  }
+  const repeat = iq.lastAsk !== null && iq.lastAsk === normalized
+  iq.lastAsk = normalized
+  const left = iq.hidden.length
+  const noHitRounds = iq.rounds.filter((r) => !r.hitTags.length).length
+  const depthMax = hits.length ? Math.max(...hits.map((t) => iq.depth[t] || 1)) : (gated ? 2 : 0)
+  const chainBonus = hits.length && iq.rounds.length + 1 >= 2 ? 5 : 0
+  const round = {
+    ask: askText,
+    hitTags: hits.slice(),
+    reply: ivReply(hits, iq.depth || {}, gated, repeat, noHitRounds),
+    quality: Math.max(0, Math.min(100, 55 + 12 * hits.length + (structured ? 8 : 0) + chainBonus - (repeat ? 10 : 0))),
+    tip: ivTip(hits, structured, repeat, left, gated, iq.depth || {}),
+    depth: depthMax,
+    gated,
+    chain: iq.rounds.length + 1,
+    // 报告口径用的内部标记：结构化问法 / 重复提问
+    _structured: structured,
+    _repeat: repeat
+  }
+  iq.rounds.push(round)
+  s.turnCount++
+  save()
+
+  const out = {
+    qIndex: s.qIndex,
+    reply: round.reply,
+    hitTags: round.hitTags,
+    hitNew: hits.length,
+    depth: depthMax,
+    gated,
+    chain: round.chain,
+    hiddenLeft: left,
+    deepLeft: (iq.depth ? Object.keys(iq.depth) : []).filter((t) => iq.hidden.includes(t) && iq.depth[t] === 2).length,
+    quality: round.quality,
+    tip: round.tip,
+    finished: false
+  }
+  // 互证：问到的考点正是自己历史失分的，当场点破
+  const weakTags = new Set((s.selfWeak || []).map((w) => w.tag))
+  const related = hits.filter((t) => weakTags.has(t))
+  if (related.length) {
+    out.selfCheck = {
+      related,
+      note: `这题正问在你自己上次失分的考点上（${related.join('、')}）——你问得出来，说明你知道正确答案长什么样。`
+    }
+  }
+  // 当前题的隐藏考点全被挖完，自动进入下一题
+  if (left === 0) {
+    if (s.qIndex + 1 < s.questions.length) {
+      s.qIndex++
+      save()
+      const nx = s.questions[s.qIndex]
+      out.nextQuestion = ivView(nx)
+      out.advanced = true
+    } else {
+      out.advanced = false
+    }
+  }
+  return out
+}
+
+function ivNext(sessionId) {
+  const s = ivOwn(sessionId)
+  if (s.qIndex + 1 < s.questions.length) {
+    s.qIndex++
+    save()
+    const nx = s.questions[s.qIndex]
+    return { finished: false, qIndex: s.qIndex, question: ivView(nx) }
+  }
+  return { finished: true, report: ivFinish(sessionId) }
+}
+
+function ivFinish(sessionId) {
+  const s = ivOwn(sessionId)
+  let hiddenTotal = 0
+  let uncoveredTotal = 0
+  let structRounds = 0
+  let repeatRounds = 0
+  let roundCount = 0
+  let deepDugTotal = 0
+  let multiTurnQ = 0
+  const perQ = []
+  for (const q of s.questions) {
+    hiddenTotal += q.hiddenAtOpen
+    uncoveredTotal += q.hidden.length
+    roundCount += q.rounds.length
+    structRounds += q.rounds.filter((r) => r._structured).length
+    repeatRounds += q.rounds.filter((r) => r._repeat).length
+    const deepDug = q.dug.filter((t) => (q.depth[t] || 1) === 2).length
+    const hitRounds = q.rounds.filter((r) => r.hitTags.length > 0).length
+    if (hitRounds >= 2) multiTurnQ++
+    deepDugTotal += deepDug
+    perQ.push({
+      q: q.qText,
+      asked: q.rounds.length,
+      hidden: q.hiddenAtOpen,
+      dug: q.hiddenAtOpen - q.hidden.length,
+      missed: q.hidden.slice(),
+      dugTags: q.dug.slice(),
+      deepDug,
+      multiTurn: hitRounds >= 2
+    })
+  }
+
+  const digRate = hiddenTotal === 0 ? 0 : (hiddenTotal - uncoveredTotal) / hiddenTotal
+  const structRate = roundCount === 0 ? 0 : structRounds / roundCount
+  const repeatPenalty = Math.min(15, repeatRounds * 5)
+  const chainBonus = Math.min(10, multiTurnQ * 5)
+  const score = Math.max(0, Math.min(100, Math.round(45 + 40 * digRate + 15 * structRate) - repeatPenalty + chainBonus))
+  const grade = score >= 90 ? 'S' : score >= 78 ? 'A' : score >= 62 ? 'B' : score >= 45 ? 'C' : 'D'
+
+  const advice = []
+  if (digRate < 0.5) advice.push('一半以上的隐藏考点没挖出来：别只问「是什么」，多问「为什么这么设计、边界在哪、代价是什么」。')
+  if (structRate < 0.4) advice.push('问法偏随口：带上「对比一下 / 举个例子 / 数字化」这类结构词，候选人的回答质量会立刻显形。')
+  if (repeatPenalty > 0) advice.push(`有 ${repeatRounds} 次和上一问几乎重复的问题——真实面试里连续重复会显得没听对方在说什么。`)
+  if (hiddenTotal > 0 && multiTurnQ === 0) advice.push('你只追了一层：候选人的第一句回答只是引子，真正的破绽在第二问、第三问里——盯住一个话题连续深挖，比每个话题都浅浅带过有效得多。')
+  if (!advice.length) advice.push('追问的结构和深度都到位了：你已经具备真实面试官的盘问手感。')
+
+  // 互证：两角色对照
+  const dugAll = new Set()
+  for (const q of s.questions) for (const t of q.dug) dugAll.add(t)
+  const selfWeak = s.selfWeak || []
+  const covered = selfWeak.filter((w) => dugAll.has(w.tag))
+  const uncovered = selfWeak.filter((w) => !dugAll.has(w.tag))
+
+  // 漏洞生命周期：真漏洞持久化 + 错题沉淀提示 + 重练计划（与后端同口径）
+  const u = requireUser()
+  const d = ivDb()
+  if (!d.loopholes) d.loopholes = {}
+  const now = Date.now()
+  const key = (tag) => `${u.id}::${tag}`
+  for (const w of covered) {
+    const lp = d.loopholes[key(w.tag)] || { tag: w.tag, q: w.q, quote: w.quote, qid: w.qid, pos: w.pos, foundAt: now, probedCount: 0, missedCount: 0 }
+    lp.probedCount++
+    lp.lastProbedAt = now
+    d.loopholes[key(w.tag)] = lp
+  }
+  const seededTags = []
+  for (const w of uncovered) {
+    const lp = d.loopholes[key(w.tag)] || { tag: w.tag, q: w.q, quote: w.quote, qid: w.qid, pos: w.pos, foundAt: now, probedCount: 0, missedCount: 0 }
+    lp.missedCount++
+    lp.lastMissedAt = now
+    d.loopholes[key(w.tag)] = lp
+    seededTags.push(w.tag)
+  }
+  save()
+
+  const nextPlan = uncovered.slice(0, 5).map((w) => {
+    const hit = QS.find((q) => (q.points || []).some((p) => p.tag === w.tag))
+    return {
+      tag: w.tag,
+      qid: hit ? hit.id : w.qid,
+      q: hit ? hit.q : w.q,
+      pos: hit ? hit.pos : w.pos,
+      how: hit
+        ? `下一场把这道题排进去；答题时刻意把「${w.tag}」讲透，错题本会自动给你销账。`
+        : `题库里暂无直接对应的题：去错题本按原题重练，答到「${w.tag}」即算补上。`
+    }
+  })
+  const loopholeNote = uncovered.length
+    ? `已把 ${seededTags.length} 个真漏洞登记进漏洞追踪板，并生成下一场重练计划——按计划练完，这里的漏洞状态会自动推进。`
+    : (covered.length ? '本轮没有新真漏洞——历史弱项全部被你问出来了。' : '还没有可互证的历史漏洞。')
+
+  let verdict
+  if (!selfWeak.length) {
+    verdict = '先完成一场常规模拟面试，这里会把你的提问结果和被面试报告互相印证。'
+  } else {
+    verdict = `你的历史报告里共缺失 ${selfWeak.length} 个考点；这次作为面试官，你问出了其中 ${covered.length} 个` +
+      (covered.length ? '——你其实知道正确答案长什么样，答题时别丢下就行。' : '。') +
+      (uncovered.length
+        ? `剩下 ${uncovered.length} 个两个角色都没碰到，是「真漏洞」：不仅答不上，连它该被问都没意识到——优先去错题本重练。`
+        : '全部被你问到了，说明你对这些考点的敏感度已经建立起来。')
+  }
+
+  return {
+    score,
+    grade,
+    digRate: Math.round(digRate * 100),
+    structRate: Math.round(structRate * 100),
+    rounds: roundCount,
+    repeated: repeatRounds,
+    chainBonus,
+    deepDug: deepDugTotal,
+    questions: perQ,
+    advice,
+    posName: s.posName,
+    nextPlan,
+    seeded: seededTags.length,
+    loopholeNote,
+    cross: {
+      enough: selfWeak.length > 0,
+      total: selfWeak.length,
+      covered,
+      uncovered,
+      verdict
+    }
+  }
+}
+
+/** 漏洞追踪板（离线镜像）：发现 → 盘问验证 → 修复判定（掌握度 ≥60 或连续两轮问出）。 */
+function ivLoopholes() {
+  const u = requireUser()
+  const d = load()
+  const prefix = `${u.id}::`
+  const all = Object.entries(d.loopholes || {})
+    .filter(([k, lp]) => k.startsWith(prefix) && lp && lp.tag)
+    .map(([, lp]) => lp)
+  const masteryMap = {}
+  try {
+    for (const t of statsMastery().tags || []) masteryMap[t.tag] = t.mastery
+  } catch { /* 掌握度缺失只影响修复判定 */ }
+  const items = all.map((lp) => {
+    const m = masteryMap[lp.tag]
+    const fixed = lp.probedCount >= 2 || (m != null && m >= 60)
+    const status = fixed ? '已修复' : lp.probedCount > 0 ? '盘问验证中' : '待盘问验证'
+    return {
+      tag: lp.tag, q: lp.q, quote: lp.quote, pos: lp.pos, foundAt: lp.foundAt,
+      probedCount: lp.probedCount, missedCount: lp.missedCount,
+      mastery: m == null ? null : m, status,
+      fixedVia: fixed ? (lp.probedCount >= 2 && (m == null || m < 60) ? '连续两轮互证都能问出' : '掌握度达标') : null
+    }
+  }).sort((a, b) => (a.status === '已修复' ? 1 : 0) - (b.status === '已修复' ? 1 : 0))
+  const fixedCount = items.filter((i) => i.status === '已修复').length
+  return {
+    items,
+    total: items.length,
+    fixedCount,
+    pendingCount: items.length - fixedCount,
+    hint: items.length
+      ? '「两个角色都漏掉」的考点登记于此：被你问出来会推进到「盘问验证中」，掌握度达标自动判「已修复」。'
+      : '还没有档案。先完成一场常规面试，再用面试官模式盘问一次，真漏洞会自动登记在这里。'
+  }
+}
+
+/* ============================================================
    对外入口：与 axios 版本的 api 一一对应
    ============================================================ */
 export const offlineApi = {
@@ -1510,6 +2052,8 @@ export const offlineApi = {
   statsRadar: async () => statsRadar(),
   statsTrend: async (limit = 12) => statsTrend(limit),
   statsWeakness: async () => statsWeakness(),
+  statsMastery: async () => statsMastery(),
+  statsForecast: async () => statsForecast(),
 
   // 在线体验版没有多用户与服务端汇总，管理员接口给出明确提示而非静默失败
   adminOverview: async () => {
@@ -1525,19 +2069,12 @@ export const offlineApi = {
     throw fail('在线体验版不含多用户管理，请使用可运行系统的管理员账号登录', 403)
   },
 
-  // 面试官模式：离线版暂不提供反向引擎，明确提示而非静默失败
-  interviewerStart: async () => {
-    throw fail('在线体验版暂不含面试官模式，请使用可运行系统体验', 403)
-  },
-  interviewerAsk: async () => {
-    throw fail('在线体验版暂不含面试官模式，请使用可运行系统体验', 403)
-  },
-  interviewerNext: async () => {
-    throw fail('在线体验版暂不含面试官模式，请使用可运行系统体验', 403)
-  },
-  interviewerFinish: async () => {
-    throw fail('在线体验版暂不含面试官模式，请使用可运行系统体验', 403)
-  },
+  // 面试官模式（离线复刻）：与后端 InterviewerService 同口径的本地反向引擎
+  interviewerStart: async (positionId, qCount) => ivStart(positionId, qCount),
+  interviewerAsk: async (sessionId, question) => ivAsk(sessionId, question),
+  interviewerNext: async (sessionId) => ivNext(sessionId),
+  interviewerFinish: async (sessionId) => ivFinish(sessionId),
+  interviewerLoopholes: async () => ivLoopholes(),
 
   // v1.9 新增模块：在线体验版给出明确提示而非静默失败
   mistakesSync: async () => {

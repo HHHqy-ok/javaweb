@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const BASE = process.env.BASE || process.argv[2] || 'http://127.0.0.1:18080/'
-const PREFIX = process.argv[3] || 'F:/javaweb/AI模拟面试/_qa/ui'
+// 默认写到当前目录的 _qa/ 下：脚本不再绑定某台机器的绝对路径，换电脑可直接复现
+const PREFIX = process.argv[3] || new URL('./_qa/ui', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 mkdirSync(PREFIX.replace(/[^\\/]+$/, ''), { recursive: true })
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 const PORT = 9366

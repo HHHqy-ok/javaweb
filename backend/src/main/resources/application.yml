@@ -40,6 +40,9 @@ spring:
 # 默认对接火山方舟（豆包）；换 DeepSeek / 通义 / 本地 vLLM 只改 base-url 与 model。
 # 没填 api-key 时自动走本地规则话术，功能不受影响。
 mocklens:
+  # 演示数据种子：首次启动（演示库为空）时给预置账号生成示例场次/打卡/目标，
+  # 评审打开统计页与管理端即有真实数据。已有数据的库一律不动；置 false 可关闭。
+  demo-seed: ${MOCKLENS_DEMO_SEED:true}
   llm:
     enabled: ${MOCKLENS_LLM_ENABLED:true}
     base-url: ${ARK_BASE_URL:https://ark.cn-beijing.volces.com/api/v3}

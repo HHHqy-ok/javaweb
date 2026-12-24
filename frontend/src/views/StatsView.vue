@@ -74,9 +74,34 @@
           <TrendChart :points="trendPoints" :height="260" />
         </div>
         <p class="chart-note">曲线按完成时间从左到右排列，共 {{ trend.range }} 场（总计 {{ trend.totalCount }} 场）。斜率 {{ trend.slope }}，正值代表整体在进步。</p>
+        <div class="forecast">
+          <span class="fc-badge">目标预测</span>
+          <span class="fc-text">{{ fc.message }}</span>
+        </div>
       </section>
 
-      <!-- 4. 弱项聚合 -->
+      <!-- 4. 考点掌握度 -->
+      <section class="sec">
+        <div class="sec-head">
+          <h2>考点掌握度</h2>
+          <span class="sub">{{ mastery.tagKinds }} 个考点 · 均值 {{ mastery.avgMastery }}</span>
+        </div>
+        <p class="advice">{{ mastery.advice }}</p>
+        <div v-if="mastery.tags.length" class="mastery-grid">
+          <div v-for="t in mastery.tags" :key="t.tag" class="mtag" :class="mCls(t.mastery)"
+            :title="`${t.tag}：${t.hits}/${t.obs} 次作答命中，最近一次练习 ${fmtDate(t.lastSeen)}`">
+            <span class="mtag-name">{{ t.tag }}</span>
+            <span class="mtag-val">{{ t.mastery }}%</span>
+          </div>
+        </div>
+        <div v-if="mastery.tags.length" class="m-legend">
+          掌握度由知识追踪模型按历次作答估算，久未练习的考点会按遗忘曲线回落：
+          <i class="lg lg-solid" />扎实 ≥80　<i class="lg lg-good" />掌握 ≥60　<i class="lg lg-mid" />待提升 ≥40　<i class="lg lg-low" />薄弱
+        </div>
+        <div v-else class="empty-mini">完成面试并正常作答后，这里会按考点生成掌握度矩阵。</div>
+      </section>
+
+      <!-- 5. 弱项聚合 -->
       <section class="sec">
         <div class="sec-head"><h2>弱项与复习建议</h2><span class="sub">{{ weakness.tagKinds }} 类高频缺失考点</span></div>
         <p class="advice">{{ weakness.advice }}</p>
@@ -113,6 +138,8 @@ const ov = ref({})
 const radar = ref({ dims: [], ready: 0, total: 6, target: 75, advice: '' })
 const trend = ref({ points: [], series: {}, range: 0, totalCount: 0, slope: 0 })
 const weakness = ref({ hotTags: [], focusDims: [], tagKinds: 0, advice: '' })
+const mastery = ref({ tags: [], tagKinds: 0, avgMastery: 0, weakCount: 0, advice: '' })
+const fc = ref({ message: '', slope: 0, predictSessions: null, enough: false })
 const range = ref(12)
 
 const radarItems = computed(() => (radar.value.dims || []).map(d => ({ name: d.name, v: d.avg })))
@@ -144,6 +171,12 @@ function dimColor(v) {
   if (v >= 60) return 'lv-mid'
   return 'lv-low'
 }
+function mCls(v) {
+  if (v >= 80) return 'mtag-solid'
+  if (v >= 60) return 'mtag-good'
+  if (v >= 40) return 'mtag-mid'
+  return 'mtag-low'
+}
 function levelCls(l) {
   return { 优秀: 'lv-excellent', 达标: 'lv-good', 待提升: 'lv-mid', 薄弱: 'lv-low' }[l] || ''
 }
@@ -162,16 +195,20 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [o, r, t, w] = await Promise.all([
+    const [o, r, t, w, m, f] = await Promise.all([
       api.statsOverview(),
       api.statsRadar(),
       api.statsTrend(range.value),
-      api.statsWeakness()
+      api.statsWeakness(),
+      api.statsMastery(),
+      api.statsForecast()
     ])
     ov.value = o
     radar.value = r
     trend.value = t
     weakness.value = w
+    mastery.value = m
+    fc.value = f
   } catch (e) {
     error.value = e.message || '加载失败，请确认后端服务已启动'
   } finally {
@@ -220,6 +257,22 @@ onMounted(load)
 .tab{border:1px solid var(--line);background:#fff;border-radius:16px;padding:4px 12px;font-size:12px;color:var(--muted);cursor:pointer}
 .tab.on{background:#2b5ce6;border-color:#2b5ce6;color:#fff}
 .chart-note{font-size:11.5px;color:var(--muted);margin-top:8px}
+
+.forecast{display:flex;align-items:flex-start;gap:10px;margin-top:12px;background:#f2f6ff;border:1px solid #d6e0ff;border-radius:10px;padding:11px 14px}
+.fc-badge{flex:none;font-size:11px;font-weight:600;color:#2b5ce6;background:#fff;border:1px solid #b9c9ff;border-radius:10px;padding:2px 9px}
+.fc-text{font-size:12.5px;color:var(--ink-2);line-height:1.6}
+
+.mastery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:9px;margin:12px 0 8px}
+.mtag{display:flex;justify-content:space-between;align-items:center;gap:8px;border-radius:9px;padding:9px 12px;border:1px solid transparent}
+.mtag-name{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mtag-val{font-size:12px;font-weight:700;flex:none}
+.mtag-solid{background:#e7f7ef;border-color:#bfe9d2}.mtag-solid .mtag-val{color:#0e9f6e}
+.mtag-good{background:#eaf1ff;border-color:#c8d7ff}.mtag-good .mtag-val{color:#2b5ce6}
+.mtag-mid{background:#fff4e5;border-color:#ffe0b3}.mtag-mid .mtag-val{color:#d97706}
+.mtag-low{background:#fdecec;border-color:#f6c8c8}.mtag-low .mtag-val{color:#dc2626}
+.m-legend{font-size:11px;color:var(--muted)}
+.lg{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin-right:3px}
+.lg-solid{background:#0e9f6e}.lg-good{background:#2b5ce6}.lg-mid{background:#d97706}.lg-low{background:#dc2626}
 
 .focus-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:12px 0}
 .focus-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 15px}

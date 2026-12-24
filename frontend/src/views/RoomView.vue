@@ -25,15 +25,34 @@
     </header>
 
     <div ref="dlg" class="dialogue">
-      <div v-for="(m, i) in msgs" :key="i" class="msg" :class="m.role">
-        <div v-if="m.role === 'ai'" class="ava" v-html="MARK" />
-        <div class="bub">
-          <div class="who">{{ m.role === 'ai' ? '面试官' : '我' }}</div>
-          <div class="txt">
-            <span v-if="m.typing" class="cursor" />
-            <template v-else>{{ m.text }}</template>
+      <div v-for="(m, i) in msgs" :key="i" class="msg" :class="[m.role, { fu: m.fu }]">
+        <template v-if="m.role === 'hint'">
+          <div class="hint-card">
+            <div class="hint-head">
+              <b>考点反馈</b>
+              <span>覆盖 <em>{{ m.cov }}%</em></span>
+            </div>
+            <p v-if="m.hits.length" class="hint-row hit">
+              <i>命中</i><span v-for="h in m.hits" :key="h">{{ h }}</span>
+            </p>
+            <p v-if="m.miss.length" class="hint-row miss">
+              <i>缺失</i><span v-for="h in m.miss" :key="h">{{ h }}</span>
+            </p>
+            <p v-if="!m.hits.length && !m.miss.length" class="hint-row">
+              本题按表达与结构评估，没有关键词匹配项；报告里有逐句证据。
+            </p>
           </div>
-        </div>
+        </template>
+        <template v-else>
+          <div v-if="m.role === 'ai'" class="ava" v-html="MARK" />
+          <div class="bub">
+            <div class="who">{{ m.role === 'ai' ? '面试官' : '我' }}<em v-if="m.fu" class="fu-badge">追问</em></div>
+            <div class="txt">
+              <span v-if="m.typing" class="cursor" />
+              <template v-else>{{ m.text }}</template>
+            </div>
+          </div>
+        </template>
       </div>
       <div v-if="loading" class="msg ai">
         <div class="ava" v-html="MARK" />
@@ -141,10 +160,18 @@ function speak(text) {
   window.speechSynthesis.speak(u)
 }
 
-/** 逐字显示，模拟面试官正在说话；返回 Promise 便于串联下一步。 */
-async function say(text) {
+/** 逐字显示，模拟面试官正在说话；返回 Promise 便于串联下一步。
+ *  opts.fu     → 追问条：带「追问」徽标的高亮样式
+ *  opts.silent → 静默入列：这句话已在整段 reaction 里念过，只补一条高亮，不再口播/逐字
+ */
+async function say(text, opts = {}) {
+  if (opts.silent) {
+    msgs.value.push({ role: 'ai', text, typing: false, fu: !!opts.fu })
+    scrollDown()
+    return
+  }
   pending.value = true
-  const msg = { role: 'ai', text: '', typing: true }
+  const msg = { role: 'ai', text: '', typing: true, fu: !!opts.fu }
   msgs.value.push(msg)
   scrollDown()
   speak(text)
@@ -243,7 +270,7 @@ async function load() {
 
     // 已发出但还没作答的追问要接着问，否则刷新后会退回原题
     if (sess.value.followUp) {
-      await say(sess.value.followUp)
+      await say(sess.value.followUp, { fu: true })
       tip.value = '追问环节：补充新信息，不要重复上一句'
       ta.value?.focus()
       qStart = Date.now()
@@ -303,6 +330,17 @@ async function send(text, skipped) {
 
     if (res.reaction) await say(res.reaction)
 
+    // 考点即时反馈：把引擎命中的/缺失的考点当场亮出来，评分从「事后审判」变成现场指导
+    if (res.analysis && !skipped) {
+      msgs.value.push({
+        role: 'hint',
+        cov: res.analysis.cov ?? 0,
+        hits: res.analysis.hits || [],
+        miss: res.analysis.missing || []
+      })
+      scrollDown()
+    }
+
     if (res.finished) {
       await say('这一场到这里。报告我整理好了，下面每一条结论都能点回你的原话。')
       await sleep(400)
@@ -312,8 +350,8 @@ async function send(text, skipped) {
 
     if (res.followUp) {
       round.value = res.followUp.round
-      // 模型把追问写在同一段话里了（inSpeech），上面已经念过，别再重复一遍
-      if (!res.followUp.inSpeech) await say(res.followUp.text)
+      // 追问单独成条高亮；模型把追问混在 reaction 里念过了（inSpeech）就静默入列，不重复口播
+      await say(res.followUp.text, { fu: true, silent: !!res.followUp.inSpeech })
       tip.value = '追问环节：补充新信息，不要重复上一句'
       ta.value?.focus()
       qStart = Date.now()

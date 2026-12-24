@@ -38,7 +38,27 @@
             </button>
           </div>
           <p v-if="error" class="iv-err">{{ error }}</p>
-          <p class="iv-hint">玩法提示：别只问「是什么」——多问「为什么这么设计、边界在哪、代价是什么、举个例子」。</p>
+          <p class="iv-hint">玩法提示：别只问「是什么」——多问「为什么这么设计、边界在哪、代价是什么、举个例子」。深层要点要先把表层聊开才会暴露。</p>
+        </div>
+      </section>
+
+      <!-- 漏洞追踪板：互证真漏洞的生命周期 -->
+      <section v-if="board && board.total > 0" class="sec">
+        <div class="sec-head">
+          <h2>漏洞追踪板</h2>
+          <p>{{ board.hint }}</p>
+        </div>
+        <div class="card iv-board">
+          <div class="iv-board-row iv-board-head">
+            <span>考点</span><span>状态</span><span>盘问验证</span><span>掌握度</span><span>发现时间</span>
+          </div>
+          <div v-for="it in board.items" :key="it.tag" class="iv-board-row">
+            <span class="ib-tag" :title="it.quote ? `你的原话：${it.quote}` : it.q">{{ it.tag }}</span>
+            <span><i class="ib-status" :class="it.status === '已修复' ? 'ok' : it.status === '盘问验证中' ? 'mid' : 'bad'">{{ it.status }}</i></span>
+            <span>问出 {{ it.probedCount }} 次 / 漏掉 {{ it.missedCount }} 次</span>
+            <span>{{ it.mastery == null ? '—' : it.mastery }}</span>
+            <span>{{ fmtDate(it.foundAt) }}</span>
+          </div>
         </div>
       </section>
     </template>
@@ -60,6 +80,13 @@
       </div>
 
       <section class="sec">
+        <div v-if="selfFocus && selfFocus.enough" class="card iv-focus">
+          <b>带着你的漏洞去盘问</b>
+          <p>{{ selfFocus.hint }}</p>
+          <div class="iv-focus-tags">
+            <span class="tg off" v-for="w in selfFocus.tags" :key="w.tag" :title="w.quote ? `你的原话：${w.quote}` : w.q">{{ w.tag }}<i v-if="w.count > 1">×{{ w.count }}</i></span>
+          </div>
+        </div>
         <div class="card conv">
           <div class="cand-row">
             <span class="who">候选人</span>
@@ -79,11 +106,17 @@
             </div>
             <div class="judge" :class="{ good: r.hitNew > 0 }">
               <template v-if="r.hitNew > 0">
-                <b>问到点上了</b>：挖出「{{ r.hitTags.join('、') }}」· 本轮提问 {{ r.quality }} 分
+                <b>问到点上了</b>：挖出「{{ r.hitTags.join('、') }}」<i v-if="r.depth >= 2" class="iv-deep">深层</i> · 本轮提问 {{ r.quality }} 分
+              </template>
+              <template v-else-if="r.gated">
+                <b>被挡回来了</b>：{{ r.tip }}
               </template>
               <template v-else>
                 <b>没问出新东西</b>：{{ r.tip }}
               </template>
+            </div>
+            <div v-if="r.selfCheck" class="judge cross">
+              <b>互证</b>：{{ r.selfCheck.note }}
             </div>
           </div>
         </div>
@@ -125,7 +158,8 @@
             <div class="ivr-stat"><em>{{ report.digRate }}%</em>考点挖掘率</div>
             <div class="ivr-stat"><em>{{ report.structRate }}%</em>结构化问法占比</div>
             <div class="ivr-stat"><em>{{ report.rounds }}</em>总提问轮数</div>
-            <div class="ivr-stat"><em>{{ report.repeated }}</em>重复提问</div>
+            <div class="ivr-stat"><em>{{ report.deepDug }}</em>挖到的深层考点</div>
+            <div class="ivr-stat"><em>+{{ report.chainBonus }}</em>追问链加成</div>
           </div>
         </div>
       </section>
@@ -145,7 +179,48 @@
             <span class="tg off" v-for="t in q.missed" :key="t">{{ t }}</span>
             <span v-if="!q.missed.length" class="muted">全部挖出 ✓</span>
           </div>
-          <p class="ivq-meta">追问 {{ q.asked }} 轮 · 挖出 {{ q.dug }} / {{ q.hidden }} 个隐藏考点</p>
+          <p class="ivq-meta">追问 {{ q.asked }} 轮 · 挖出 {{ q.dug }} / {{ q.hidden }} 个隐藏考点<span v-if="q.deepDug > 0">（含 {{ q.deepDug }} 个深层）</span><i v-if="q.multiTurn" class="iv-chain">✓ 追问链</i></p>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-head"><h2>互证报告：两个角色互相印证</h2></div>
+        <div class="card iv-cross">
+          <p class="iv-cross-verdict">{{ report.cross.verdict }}</p>
+          <div v-if="report.cross.enough && report.cross.covered.length" class="iv-cross-block">
+            <b>这次问出来的（你其实知道答案长什么样）</b>
+            <div class="iv-cross-list">
+              <div v-for="w in report.cross.covered" :key="w.tag" class="iv-cross-item ok">
+                <span class="tg on">{{ w.tag }}<i v-if="w.count > 1">×{{ w.count }}</i></span>
+                <span v-if="w.quote" class="iv-quote">你的原话：「{{ w.quote }}」</span>
+              </div>
+            </div>
+          </div>
+          <div v-if="report.cross.enough && report.cross.uncovered.length" class="iv-cross-block">
+            <b>两个角色都漏掉的（真漏洞，优先重练）</b>
+            <div class="iv-cross-list">
+              <div v-for="w in report.cross.uncovered" :key="w.tag" class="iv-cross-item bad">
+                <span class="tg off">{{ w.tag }}<i v-if="w.count > 1">×{{ w.count }}</i></span>
+                <span v-if="w.quote" class="iv-quote">你的原话：「{{ w.quote }}」</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="report.nextPlan && report.nextPlan.length" class="sec">
+        <div class="sec-head">
+          <h2>漏洞重练计划：下一场练什么</h2>
+          <p>{{ report.loopholeNote }}</p>
+        </div>
+        <div class="card iv-plan">
+          <div v-for="(p, i) in report.nextPlan" :key="i" class="iv-plan-item">
+            <span class="tg off">{{ p.tag }}</span>
+            <div class="iv-plan-body">
+              <p class="iv-plan-q">{{ p.q }}</p>
+              <p class="iv-plan-how">{{ p.how }}</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -185,8 +260,24 @@ const rounds = ref([])
 const hiddenLeft = ref(0)
 const draft = ref('')
 const report = ref(null)
+const selfFocus = ref(null)
+const board = ref(null)
 
 const gradeColor = computed(() => GRADE_COLOR[report.value?.grade] || '#2B5CE6')
+
+function fmtDate(ts) {
+  if (!ts) return '—'
+  const d = new Date(ts)
+  return `${d.getMonth() + 1}月${d.getDate()}日`
+}
+
+async function loadBoard() {
+  try {
+    board.value = await api.interviewerLoopholes()
+  } catch {
+    board.value = null
+  }
+}
 
 async function start() {
   if (starting.value) return
@@ -197,6 +288,7 @@ async function start() {
     sid.value = res.sessionId
     posName.value = res.position
     questionCount.value = res.questionCount
+    selfFocus.value = res.selfFocus || null
     qIndex.value = 0
     question.value = res.question
     rounds.value = []
@@ -274,11 +366,16 @@ function reset() {
   sid.value = ''
   rounds.value = []
   report.value = null
+  selfFocus.value = null
   draft.value = ''
   error.value = ''
+  loadBoard() // 收卷后再回开局页时刷新追踪板
 }
 
-onMounted(() => app.loadMeta())
+onMounted(() => {
+  app.loadMeta()
+  loadBoard()
+})
 </script>
 
 <style scoped>
@@ -304,6 +401,24 @@ onMounted(() => app.loadMeta())
 .judge{font-size:13px;color:var(--muted);padding:2px 4px 0 64px;line-height:1.6}
 .judge b{color:var(--red)}
 .judge.good b{color:var(--green)}
+.judge.cross{color:var(--ink-2)}
+.judge.cross b{color:#7c3aed}
+
+.iv-focus{padding:16px 22px;margin-bottom:14px;background:#faf7ff;border-color:#e0d0ff}
+.iv-focus b{color:#7c3aed;font-size:13.5px}
+.iv-focus p{font-size:12.5px;color:var(--muted);margin:6px 0}
+.iv-focus-tags{display:flex;gap:8px;flex-wrap:wrap}
+.iv-focus-tags i{font-style:normal;font-size:10px;opacity:.75;margin-left:2px}
+.iv-cross{padding:20px 26px}
+.iv-cross-verdict{font-size:14px;color:var(--ink-2);line-height:1.8;background:#f7f9fc;border-left:3px solid #7c3aed;border-radius:6px;padding:11px 14px}
+.iv-cross-block{margin-top:14px}
+.iv-cross-block>b{font-size:13px;color:var(--ink)}
+.iv-cross-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.iv-cross-item{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.iv-cross-item.ok .tg{background:#e7f7ef;color:#0e9f6e}
+.iv-cross-item.bad .tg{background:#fdecec;color:#dc2626}
+.iv-quote{color:var(--muted);font-size:12px;line-height:1.6}
+.tg i{font-style:normal;font-size:10px;opacity:.75;margin-left:2px}
 
 .askbar{display:flex;gap:12px;align-items:flex-end;margin-top:14px}
 .iv-input{flex:1;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;resize:vertical;background:#fff;color:var(--ink)}
@@ -317,6 +432,23 @@ onMounted(() => app.loadMeta())
 .ivq-q{font-size:14.5px;font-weight:600;line-height:1.7;margin-bottom:10px}
 .ivq-line{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;align-items:center}
 .ivq-meta{font-size:12.5px;color:var(--muted);margin-top:8px}
+.iv-deep{font-style:normal;font-size:10.5px;color:#7c3aed;background:#f1e9ff;border-radius:4px;padding:1px 5px;margin:0 2px;vertical-align:1px}
+.iv-chain{font-style:normal;font-size:10.5px;color:#0e9f6e;background:#e7f7ef;border-radius:4px;padding:1px 5px;margin-left:6px}
+.iv-board{padding:8px 18px}
+.iv-board-row{display:grid;grid-template-columns:1.6fr 1fr 1.3fr .7fr .8fr;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line-2);font-size:12.5px;color:var(--ink-2)}
+.iv-board-row:last-child{border-bottom:none}
+.iv-board-head{font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line)}
+.ib-tag{font-weight:600;color:var(--ink);cursor:help}
+.ib-status{font-style:normal;font-size:11px;border-radius:5px;padding:2px 8px}
+.ib-status.ok{background:#e7f7ef;color:#0e9f6e}
+.ib-status.mid{background:#fff7e0;color:#b7791f}
+.ib-status.bad{background:#fdecec;color:#dc2626}
+.iv-plan{padding:16px 22px}
+.iv-plan-item{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line-2)}
+.iv-plan-item:last-child{border-bottom:none}
+.iv-plan-body{flex:1}
+.iv-plan-q{font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.6}
+.iv-plan-how{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.7}
 .ivadvice{padding:20px 26px}
 .ivadvice p{font-size:14px;color:var(--ink-2);line-height:1.8;margin:8px 0}
 </style>

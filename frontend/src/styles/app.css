@@ -253,6 +253,25 @@ h1,h2,h3,h4,h5,p{margin:0}
 .cursor{display:inline-block;width:7px;height:16px;background:var(--c);vertical-align:-3px;animation:blink .9s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 
+/* 追问条：带徽标的高亮样式，让追问在对话流里一眼可辨 */
+.msg.fu .txt{border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 12%,rgba(255,255,255,.055))}
+.fu-badge{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:5px;padding:1px 6px;margin-left:7px;vertical-align:1px}
+
+/* 考点反馈卡：作答后当场亮出命中/缺失的考点，把评分变成可执行的指导 */
+.msg.hint{align-self:flex-start;max-width:700px}
+.hint-card{background:rgba(255,255,255,.04);border:1px dashed color-mix(in srgb,var(--c) 45%,transparent);border-radius:12px;padding:11px 15px;min-width:300px}
+.hint-head{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#8FA2B8;margin-bottom:8px;letter-spacing:.06em}
+.hint-head b{color:#C6D3E4}
+.hint-head em{font-style:normal;color:var(--c);font-weight:800;font-variant-numeric:tabular-nums}
+.hint-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 7px;font-size:12.5px;color:#9FB0C3}
+.hint-row:last-child{margin-bottom:0}
+.hint-row i{font-style:normal;font-weight:800;flex:none}
+.hint-row.hit i{color:#4CAF7D}
+.hint-row.miss i{color:#D9A13B}
+.hint-row span{background:rgba(255,255,255,.06);border-radius:6px;padding:2px 8px}
+.hint-row.hit span{color:#A9E0C0}
+.hint-row.miss span{color:#EBCF9E}
+
 .composer{flex:none;padding:14px 26px 20px;border-top:1px solid rgba(255,255,255,.07);background:rgba(9,14,21,.55);backdrop-filter:blur(6px)}
 .cp-head{display:flex;justify-content:space-between;font-size:12px;color:#7A8B9F;margin-bottom:9px}
 .cp-count em{font-style:normal;color:#C6D3E4;font-variant-numeric:tabular-nums}

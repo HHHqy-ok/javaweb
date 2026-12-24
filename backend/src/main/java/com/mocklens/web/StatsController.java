@@ -1,5 +1,6 @@
 package com.mocklens.web;
 
+import com.mocklens.service.MasteryService;
 import com.mocklens.service.StatsService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,9 +21,11 @@ import java.util.Map;
 public class StatsController {
 
     private final StatsService stats;
+    private final MasteryService mastery;
 
-    public StatsController(StatsService stats) {
+    public StatsController(StatsService stats, MasteryService mastery) {
         this.stats = stats;
+        this.mastery = mastery;
     }
 
     private static String uid(HttpServletRequest req) {
@@ -52,5 +55,17 @@ public class StatsController {
     @GetMapping("/weakness")
     public Map<String, Object> weakness(HttpServletRequest http) {
         return stats.weakness(uid(http));
+    }
+
+    /** 考点掌握度：BKT 简化模型按历次作答逐考点估算掌握概率，叠加遗忘衰减。 */
+    @GetMapping("/mastery")
+    public Map<String, Object> mastery(HttpServletRequest http) {
+        return mastery.mastery(uid(http));
+    }
+
+    /** 目标达成预测：对历场总分做线性回归，结合目标分预测达标场次与日期。 */
+    @GetMapping("/forecast")
+    public Map<String, Object> forecast(HttpServletRequest http) {
+        return mastery.forecast(uid(http));
     }
 }
